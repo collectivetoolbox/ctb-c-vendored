@@ -545,8 +545,6 @@ impl Focus {
         }
 
         self.focus_direction.clear();
-        self.pending_tab_steps = 0;
-        self.give_to_next = false;
         self.interested_ids_this_frame.clear();
 
         for event in &new_input.events {
@@ -600,18 +598,12 @@ impl Focus {
         // Apply any pending (arrow-key) spatial navigation in FIFO order.
         let drained = self.focus_direction.drain(..).collect::<Vec<_>>();
         for direction in drained {
-    warn!("Start processing directions");
             if direction.is_cardinal()
                 && let Some(found_widget) = self.find_widget_in_direction(used_ids, direction)
             {
-warn!("Processed direction {:?}", direction);
                 self.focused_widget = Some(FocusWidget::new(found_widget));
             }
         }
-
-        // Tab moves are handled during `interested_in_focus`.
-        self.pending_tab_steps = 0;
-        self.give_to_next = false;
 
         if let Some(focused_widget) = self.focused_widget {
             // Allow calling `request_focus` one frame and not using it until next frame
