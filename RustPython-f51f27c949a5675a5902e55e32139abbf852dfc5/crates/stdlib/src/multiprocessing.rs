@@ -460,7 +460,8 @@ mod _multiprocessing {
             }
 
             // check for timeout
-            let deadline_usec = deadline.tv_sec * 1_000_000 + deadline.tv_nsec / 1000;
+            #[allow(clippy::unnecessary_cast)]
+            let deadline_usec = deadline.tv_sec as i64 * 1_000_000 + deadline.tv_nsec as i64 / 1000;
             #[allow(clippy::unnecessary_cast)]
             let now_usec = now.tv_sec as i64 * 1_000_000 + now.tv_usec as i64;
 
