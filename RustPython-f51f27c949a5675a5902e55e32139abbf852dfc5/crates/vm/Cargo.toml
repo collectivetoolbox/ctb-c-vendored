@@ -101,9 +101,10 @@ which = "8"
 errno = "0.3"
 widestring = { workspace = true }
 
-[target.'cfg(all(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "android"), not(any(target_env = "musl", target_env = "sgx", all(target_os = "windows", target_env = "gnu")))))'.dependencies]
-libffi = { workspace = true, features = ["system"] }
-libloading = "0.9"
+# Disabled across all targets to avoid linking external system libffi.
+# [target.'cfg(all(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "android"), not(any(target_env = "musl", target_env = "sgx", all(target_os = "windows", target_env = "gnu")))))'.dependencies]
+# libffi = { workspace = true, features = ["system"] }
+# libloading = "0.9"
 
 [target.'cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))'.dependencies]
 num_cpus = "1.17.0"

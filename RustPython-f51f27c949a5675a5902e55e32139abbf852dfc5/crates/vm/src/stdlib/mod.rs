@@ -38,17 +38,8 @@ pub mod posix;
 #[path = "posix_compat.rs"]
 pub mod posix;
 
-#[cfg(all(
-    feature = "host_env",
-    any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "windows",
-        target_os = "android"
-    ),
-    not(any(target_env = "musl", target_env = "sgx", all(target_os = "windows", target_env = "gnu")))
-))]
-mod _ctypes;
+// Disabled across all targets to avoid linking external system libffi.
+// mod _ctypes;
 #[cfg(all(feature = "host_env", windows))]
 pub(crate) mod msvcrt;
 
@@ -90,17 +81,7 @@ pub fn builtin_module_defs(ctx: &Context) -> Vec<&'static PyModuleDef> {
         atexit::module_def(ctx),
         _codecs::module_def(ctx),
         _collections::module_def(ctx),
-        #[cfg(all(
-            feature = "host_env",
-            any(
-                target_os = "linux",
-                target_os = "macos",
-                target_os = "windows",
-                target_os = "android"
-            ),
-            not(any(target_env = "musl", target_env = "sgx", all(target_os = "windows", target_env = "gnu")))
-        ))]
-        _ctypes::module_def(ctx),
+        // _ctypes disabled across all targets to avoid linking external system libffi.
         errno::module_def(ctx),
         _functools::module_def(ctx),
         gc::module_def(ctx),
