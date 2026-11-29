@@ -1,0 +1,1835 @@
+diff -uraN original/freebsd-sysroot/usr/include/ctype.h patched/freebsd-sysroot/usr/include/ctype.h
+--- original/freebsd-sysroot/usr/include/ctype.h	2026-10-04 05:44:17.813265937 +0000
++++ patched/freebsd-sysroot/usr/include/ctype.h	2026-11-29 03:21:08.946787421 +0000
+@@ -38,13 +38,13 @@
+  *
+  *	@(#)ctype.h	8.4 (Berkeley) 1/21/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _CTYPE_H_
+ #define	_CTYPE_H_
+ 
+ #include <sys/cdefs.h>
+ #include <sys/_types.h>
+-#include <_ctype.h>
+ 
+ __BEGIN_DECLS
+ int	isalnum(int);
+@@ -85,22 +85,6 @@
+ #endif
+ __END_DECLS
+ 
+-#ifndef __cplusplus
+-#define	isalnum(c)	__sbistype((c), _CTYPE_A|_CTYPE_D|_CTYPE_N)
+-#define	isalpha(c)	__sbistype((c), _CTYPE_A)
+-#define	iscntrl(c)	__sbistype((c), _CTYPE_C)
+-#define	isdigit(c)	__sbistype((c), _CTYPE_D)
+-#define	isgraph(c)	__sbistype((c), _CTYPE_G)
+-#define	islower(c)	__sbistype((c), _CTYPE_L)
+-#define	isprint(c)	__sbistype((c), _CTYPE_R)
+-#define	ispunct(c)	__sbistype((c), _CTYPE_P)
+-#define	isspace(c)	__sbistype((c), _CTYPE_S)
+-#define	isupper(c)	__sbistype((c), _CTYPE_U)
+-#define	isxdigit(c)	__sbistype((c), _CTYPE_X)
+-#define	tolower(c)	__sbtolower(c)
+-#define	toupper(c)	__sbtoupper(c)
+-#endif /* !__cplusplus */
+-
+ #if __XSI_VISIBLE
+ /*
+  * POSIX.1-2001 specifies _tolower() and _toupper() to be macros equivalent to
+@@ -113,24 +97,10 @@
+  *
+  * XXX isascii() and toascii() should similarly be undocumented.
+  */
+-#define	_tolower(c)	__sbtolower(c)
+-#define	_toupper(c)	__sbtoupper(c)
++#define	_tolower(c)	tolower(c)
++#define	_toupper(c)	toupper(c)
+ #define	isascii(c)	(((c) & ~0x7F) == 0)
+ #define	toascii(c)	((c) & 0x7F)
+ #endif
+ 
+-#if __ISO_C_VISIBLE >= 1999 && !defined(__cplusplus)
+-#define	isblank(c)	__sbistype((c), _CTYPE_B)
+-#endif
+-
+-#if __BSD_VISIBLE
+-#define	digittoint(c)	__sbmaskrune((c), 0xFF)
+-#define	ishexnumber(c)	__sbistype((c), _CTYPE_X)
+-#define	isideogram(c)	__sbistype((c), _CTYPE_I)
+-#define	isnumber(c)	__sbistype((c), _CTYPE_D|_CTYPE_N)
+-#define	isphonogram(c)	__sbistype((c), _CTYPE_Q)
+-#define	isrune(c)	__sbistype((c), 0xFFFFFF00L)
+-#define	isspecial(c)	__sbistype((c), _CTYPE_T)
+-#endif
+-
+ #endif /* !_CTYPE_H_ */
+diff -uraN original/freebsd-sysroot/usr/include/dirent.h patched/freebsd-sysroot/usr/include/dirent.h
+--- original/freebsd-sysroot/usr/include/dirent.h	2026-10-04 05:44:17.813265937 +0000
++++ patched/freebsd-sysroot/usr/include/dirent.h	2026-11-29 03:21:08.950787496 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)dirent.h	8.2 (Berkeley) 7/28/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _DIRENT_H_
+ #define _DIRENT_H_
+@@ -103,7 +104,7 @@
+ 
+ __BEGIN_DECLS
+ #if __POSIX_VISIBLE >= 200809 || __XSI_VISIBLE >= 700
+-int	 alphasort(const struct dirent **, const struct dirent **);
++int	 alphasort(const struct dirent **, const struct dirent **) __DARWIN_INODE64(alphasort);
+ int	 dirfd(DIR *);
+ #endif
+ #if __BSD_VISIBLE
+@@ -113,18 +114,18 @@
+ ssize_t	 getdents(int, char *, size_t);
+ ssize_t	 getdirentries(int, char *, size_t, off_t *);
+ #endif
+-DIR	*opendir(const char *);
+-DIR	*fdopendir(int);
++DIR	*opendir(const char *) __DARWIN_ALIAS_I(opendir);
++DIR	*fdopendir(int) __DARWIN_ALIAS_I(fdopendir);
+ struct dirent *
+-	 readdir(DIR *);
++	 readdir(DIR *) __DARWIN_INODE64(readdir);
+ #if __POSIX_VISIBLE >= 199506 || __XSI_VISIBLE >= 500
+-int	 readdir_r(DIR *, struct dirent *, struct dirent **);
++int	 readdir_r(DIR *, struct dirent *, struct dirent **) __DARWIN_INODE64(readdir_r);
+ #endif
+-void	 rewinddir(DIR *);
++void	 rewinddir(DIR *) __DARWIN_ALIAS_I(rewinddir);
+ #if __POSIX_VISIBLE >= 200809 || __XSI_VISIBLE >= 700
+ int	 scandir(const char *, struct dirent ***,
+ 	    int (*)(const struct dirent *), int (*)(const struct dirent **,
+-	    const struct dirent **));
++	    const struct dirent **)) __DARWIN_INODE64(scandir);
+ #ifdef __BLOCKS__
+ int	 scandir_b(const char *, struct dirent ***,
+ 	    int (^)(const struct dirent *),
+@@ -137,8 +138,8 @@
+ 	    const struct dirent **));
+ #endif
+ #if __XSI_VISIBLE
+-void	 seekdir(DIR *, long);
+-long	 telldir(DIR *);
++void	 seekdir(DIR *, long) __DARWIN_ALIAS_I(seekdir);
++long	 telldir(DIR *) __DARWIN_ALIAS_I(telldir);
+ #endif
+ int	 closedir(DIR *);
+ __END_DECLS
+diff -uraN original/freebsd-sysroot/usr/include/dlfcn.h patched/freebsd-sysroot/usr/include/dlfcn.h
+--- original/freebsd-sysroot/usr/include/dlfcn.h	2026-10-04 05:44:17.813265937 +0000
++++ patched/freebsd-sysroot/usr/include/dlfcn.h	2026-11-29 03:21:08.950787496 +0000
+@@ -28,6 +28,7 @@
+  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+  * SUCH DAMAGE.
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _DLFCN_H_
+ #define	_DLFCN_H_
+@@ -40,11 +41,11 @@
+ #define	RTLD_LAZY	1	/* Bind function calls lazily. */
+ #define	RTLD_NOW	2	/* Bind function calls immediately. */
+ #define	RTLD_MODEMASK	0x3
+-#define	RTLD_GLOBAL	0x100	/* Make symbols globally available. */
+-#define	RTLD_LOCAL	0	/* Opposite of RTLD_GLOBAL, and the default. */
+-#define	RTLD_TRACE	0x200	/* Trace loaded objects and exit. */
+-#define	RTLD_NODELETE	0x01000	/* Do not remove members. */
+-#define	RTLD_NOLOAD	0x02000	/* Do not load if not already loaded. */
++#define	RTLD_LOCAL	0x4	/* Opposite of RTLD_GLOBAL. */
++#define	RTLD_GLOBAL	0x8	/* Make symbols globally available. */
++#define	RTLD_NOLOAD	0x10	/* Do not load if not already loaded. */
++#define	RTLD_NODELETE	0x80	/* Do not remove members. */
++#define	RTLD_FIRST	0x100	/* Search only specified image. */
+ #define	RTLD_DEEPBIND	0x04000	/* Put symbols from the dso ahead of
+ 				   the global list */
+ 
+@@ -63,6 +64,7 @@
+ #define	RTLD_NEXT	((void *) -1)	/* Search subsequent objects. */
+ #define	RTLD_DEFAULT	((void *) -2)	/* Use default search algorithm. */
+ #define	RTLD_SELF	((void *) -3)	/* Search the caller itself. */
++#define	RTLD_MAIN_ONLY	((void *) -5)	/* Search main executable only. */
+ 
+ #if __BSD_VISIBLE
+ 
+diff -uraN original/freebsd-sysroot/usr/include/pthread.h patched/freebsd-sysroot/usr/include/pthread.h
+--- original/freebsd-sysroot/usr/include/pthread.h	2026-10-04 05:44:17.837266393 +0000
++++ patched/freebsd-sysroot/usr/include/pthread.h	2026-11-29 03:21:08.946787421 +0000
+@@ -10143,10 +10143,12 @@
+ // 	sched_yield();
+ // }
+ // End provenance source
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #pragma once
+ 
+ #include <sys/cdefs.h>
++#include <stdint.h>
+ #include <time.h>
+ #include <sched.h>
+ #include <sys/_pthreadtypes.h>
+@@ -10160,31 +10162,47 @@
+ #include <llvm-libc-types/__pthread_once_func_t.h>
+ #include <llvm-libc-types/__pthread_tss_dtor_t.h>
+ 
+-#define PTHREAD_NULL {0}
+-#define PTHREAD_CREATE_JOINABLE 0
+-#define PTHREAD_CREATE_DETACHED 1
++#define PTHREAD_CREATE_JOINABLE 1
++#define PTHREAD_CREATE_DETACHED 2
++#define PTHREAD_INHERIT_SCHED 1
++#define PTHREAD_EXPLICIT_SCHED 2
++#define PTHREAD_CANCEL_ENABLE 0x01
++#define PTHREAD_CANCEL_DISABLE 0x00
++#define PTHREAD_CANCEL_DEFERRED 0x02
++#define PTHREAD_CANCEL_ASYNCHRONOUS 0x00
++#define PTHREAD_CANCELED ((void *)1)
++#define PTHREAD_SCOPE_SYSTEM 1
++#define PTHREAD_SCOPE_PROCESS 2
++#define PTHREAD_PROCESS_SHARED 1
++#define PTHREAD_PROCESS_PRIVATE 2
++#define PTHREAD_PRIO_NONE 0
++#define PTHREAD_PRIO_INHERIT 1
++#define PTHREAD_PRIO_PROTECT 2
+ #define PTHREAD_MUTEX_NORMAL 0
+ #define PTHREAD_MUTEX_ERRORCHECK 1
+ #define PTHREAD_MUTEX_RECURSIVE 2
+ #define PTHREAD_MUTEX_DEFAULT PTHREAD_MUTEX_NORMAL
+-#define PTHREAD_MUTEX_STALLED 0
+-#define PTHREAD_MUTEX_ROBUST 1
+-#define PTHREAD_BARRIER_SERIAL_THREAD -1
+-#define PTHREAD_ONCE_INIT {0}
+-#define PTHREAD_PROCESS_PRIVATE 0
+-#define PTHREAD_PROCESS_SHARED 1
+-#define PTHREAD_SCOPE_SYSTEM 0
+-#define PTHREAD_SCOPE_PROCESS 1
+-#define PTHREAD_INHERIT_SCHED 0
+-#define PTHREAD_EXPLICIT_SCHED 1
+-#define PTHREAD_MUTEX_INITIALIZER NULL
+-#define PTHREAD_COND_INITIALIZER NULL
+-#define PTHREAD_RWLOCK_INITIALIZER NULL
+-#define PTHREAD_STACK_MIN (1 << 14) // 16KB
+-#define PTHREAD_RWLOCK_PREFER_READER_NP 0
+-#define PTHREAD_RWLOCK_PREFER_WRITER_NP 1
+-#define PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP 2
+-#define PTHREAD_STACK_DYNAMIC_NP 0
++#define _PTHREAD_MUTEX_SIG_init 0x32AAABA7
++#define _PTHREAD_ERRORCHECK_MUTEX_SIG_init 0x32AAABA1
++#define _PTHREAD_RECURSIVE_MUTEX_SIG_init 0x32AAABA2
++#define _PTHREAD_COND_SIG_init 0x3CB0B1BB
++#define _PTHREAD_ONCE_SIG_init 0x30B1BCBA
++#define _PTHREAD_RWLOCK_SIG_init 0x2DA8B3B4
++#define PTHREAD_ONCE_INIT {_PTHREAD_ONCE_SIG_init, {0}}
++#define PTHREAD_MUTEX_INITIALIZER {_PTHREAD_MUTEX_SIG_init, {0}}
++#define PTHREAD_ERRORCHECK_MUTEX_INITIALIZER {_PTHREAD_ERRORCHECK_MUTEX_SIG_init, {0}}
++#define PTHREAD_RECURSIVE_MUTEX_INITIALIZER {_PTHREAD_RECURSIVE_MUTEX_SIG_init, {0}}
++#define PTHREAD_COND_INITIALIZER {_PTHREAD_COND_SIG_init, {0}}
++#define PTHREAD_RWLOCK_INITIALIZER {_PTHREAD_RWLOCK_SIG_init, {0}}
++#ifndef PTHREAD_STACK_MIN
++#ifdef __aarch64__
++#define PTHREAD_STACK_MIN 16384
++#else
++#define PTHREAD_STACK_MIN 8192
++#endif
++#endif
++
++struct __pthread_cleanup_frame;
+ 
+ __BEGIN_DECLS
+ _Noreturn void	pthread_exit(void *);
+@@ -10299,8 +10317,7 @@
+ int	pthread_rwlockattr_setpshared(pthread_rwlockattr_t *, int);
+ int	pthread_rwlockattr_setpshared(pthread_rwlockattr_t *rwlockattr, int pshared);
+ int	pthread_setaffinity_np(pthread_t td, size_t cpusetsize, const cpuset_t *cpusetp);
+-int	pthread_setname_np(pthread_t thread, const char *name);
+-int	pthread_setname_np(pthread_t, const char *);
++int	pthread_setname_np(const char *);
+ int	pthread_setprio(pthread_t pthread, int prio);
+ int	pthread_setschedparam(pthread_t, int, const struct sched_param *);
+ int	pthread_setspecific(pthread_key_t, const void *);
+@@ -10328,4 +10345,37 @@
+ void	pthread_suspend_all_np(void);
+ void	pthread_yield(void);
+ void *	pthread_getspecific(pthread_key_t);
++int	pthread_attr_getstackaddr(const pthread_attr_t *__restrict, void **__restrict);
++int	pthread_attr_setstackaddr(pthread_attr_t *, void *);
++int	pthread_cancel(pthread_t);
++int	pthread_cond_timedwait_relative_np(pthread_cond_t *__restrict, pthread_mutex_t *__restrict, const struct timespec *__restrict);
++int	pthread_getconcurrency(void);
++void *	pthread_get_stackaddr_np(pthread_t);
++size_t	pthread_get_stacksize_np(pthread_t);
++int	pthread_is_threaded_np(void);
++int	pthread_kill(pthread_t, int);
++unsigned int	pthread_mach_thread_np(pthread_t);
++int	pthread_main_np(void);
++int	pthread_mutex_getprioceiling(const pthread_mutex_t *__restrict, int *__restrict);
++int	pthread_mutex_setprioceiling(pthread_mutex_t *__restrict, int, int *__restrict);
++int	pthread_setcancelstate(int, int *);
++int	pthread_setcanceltype(int, int *);
++int	pthread_setconcurrency(int);
++int	pthread_sigmask(int, const sigset_t *__restrict, sigset_t *__restrict);
++void	pthread_testcancel(void);
++int	pthread_threadid_np(pthread_t, uint64_t *);
++void	pthread_yield_np(void);
+ __END_DECLS
++
++#define pthread_cleanup_push(routine, val) do { \
++	struct __darwin_pthread_handler_rec __handler; \
++	pthread_t __self = pthread_self(); \
++	__handler.__routine = (routine); \
++	__handler.__arg = (val); \
++	__handler.__next = __self->__cleanup_stack; \
++	__self->__cleanup_stack = &__handler;
++
++#define pthread_cleanup_pop(execute) \
++	__self->__cleanup_stack = __handler.__next; \
++	if (execute) __handler.__routine(__handler.__arg); \
++} while (0)
+diff -uraN original/freebsd-sysroot/usr/include/signal.h patched/freebsd-sysroot/usr/include/signal.h
+--- original/freebsd-sysroot/usr/include/signal.h	2026-10-04 05:44:17.837266393 +0000
++++ patched/freebsd-sysroot/usr/include/signal.h	2026-11-29 03:21:08.950787496 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)signal.h	8.3 (Berkeley) 3/30/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SIGNAL_H_
+ #define	_SIGNAL_H_
+@@ -62,8 +63,8 @@
+ #endif
+ 
+ #if __POSIX_VISIBLE || __XSI_VISIBLE
+-struct pthread;		/* XXX */
+-typedef struct pthread *__pthread_t;
++#include <sys/_pthreadtypes.h>
++typedef pthread_t __pthread_t;
+ #if !defined(_PTHREAD_T_DECLARED) && __POSIX_VISIBLE >= 200809
+ typedef __pthread_t pthread_t;
+ #define	_PTHREAD_T_DECLARED
+@@ -133,4 +134,12 @@
+ __END_DECLS
+ __NULLABILITY_PRAGMA_POP
+ 
++#if __POSIX_VISIBLE || __XSI_VISIBLE
++#define sigemptyset(set) (*(set) = 0, 0)
++#define sigfillset(set) (*(set) = ~(sigset_t)0, 0)
++#define sigaddset(set, signo) (*(set) |= (sigset_t)(1U << ((signo) - 1)), 0)
++#define sigdelset(set, signo) (*(set) &= ~(sigset_t)(1U << ((signo) - 1)), 0)
++#define sigismember(set, signo) ((*(set) & (sigset_t)(1U << ((signo) - 1))) != 0)
++#endif
++
+ #endif /* !_SIGNAL_H_ */
+diff -uraN original/freebsd-sysroot/usr/include/stdio.h patched/freebsd-sysroot/usr/include/stdio.h
+--- original/freebsd-sysroot/usr/include/stdio.h	2026-10-04 05:44:17.837266393 +0000
++++ patched/freebsd-sysroot/usr/include/stdio.h	2026-11-29 03:21:08.950787496 +0000
+@@ -33,6 +33,7 @@
+  *
+  *	@(#)stdio.h	8.5 (Berkeley) 4/29/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef	_STDIO_H_
+ #define	_STDIO_H_
+@@ -480,53 +481,6 @@
+ 		(*(p)->_p = (c), (int)*(p)->_p++))
+ #endif
+ 
+-#ifndef __LIBC_ISTHREADED_DECLARED
+-#define __LIBC_ISTHREADED_DECLARED
+-extern int __isthreaded;
+-#endif
+-
+-#ifndef __cplusplus
+-
+-#define	__sfeof(p)	(((p)->_flags & __SEOF) != 0)
+-#define	__sferror(p)	(((p)->_flags & __SERR) != 0)
+-#define	__sclearerr(p)	((void)((p)->_flags &= ~(__SERR|__SEOF)))
+-#define	__sfileno(p)	((p)->_file)
+-
+-
+-#define	feof(p)		(!__isthreaded ? __sfeof(p) : (feof)(p))
+-#define	ferror(p)	(!__isthreaded ? __sferror(p) : (ferror)(p))
+-#define	clearerr(p)	(!__isthreaded ? __sclearerr(p) : (clearerr)(p))
+-
+-#if __POSIX_VISIBLE
+-#define	fileno(p)	(!__isthreaded ? __sfileno(p) : (fileno)(p))
+-#endif
+-
+-#define	getc(fp)	(!__isthreaded ? __sgetc(fp) : (getc)(fp))
+-#define	putc(x, fp)	(!__isthreaded ? __sputc(x, fp) : (putc)(x, fp))
+-
+-#define	getchar()	getc(stdin)
+-#define	putchar(x)	putc(x, stdout)
+-
+-#if __BSD_VISIBLE
+-/*
+- * See ISO/IEC 9945-1 ANSI/IEEE Std 1003.1 Second Edition 1996-07-12
+- * B.8.2.7 for the rationale behind the *_unlocked() macros.
+- */
+-#define	clearerr_unlocked(p)	__sclearerr(p)
+-#define	feof_unlocked(p)	__sfeof(p)
+-#define	ferror_unlocked(p)	__sferror(p)
+-#define	fileno_unlocked(p)	__sfileno(p)
+-#define	fputc_unlocked(s, p)	__sputc(s, p)
+-#endif
+-#if __POSIX_VISIBLE >= 199506
+-#define	getc_unlocked(fp)	__sgetc(fp)
+-#define	putc_unlocked(x, fp)	__sputc(x, fp)
+-
+-#define	getchar_unlocked()	getc_unlocked(stdin)
+-#define	putchar_unlocked(x)	putc_unlocked(x, stdout)
+-#endif
+-#endif /* __cplusplus */
+-
+ __END_DECLS
+ __NULLABILITY_PRAGMA_POP
+ 
+diff -uraN original/freebsd-sysroot/usr/include/sys/cdefs.h patched/freebsd-sysroot/usr/include/sys/cdefs.h
+--- original/freebsd-sysroot/usr/include/sys/cdefs.h	2026-10-04 05:44:17.841266469 +0000
++++ patched/freebsd-sysroot/usr/include/sys/cdefs.h	2026-11-29 03:21:08.954787572 +0000
+@@ -33,6 +33,7 @@
+  *
+  *	@(#)cdefs.h	8.8 (Berkeley) 1/9/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef	_SYS_CDEFS_H_
+ #define	_SYS_CDEFS_H_
+@@ -555,7 +556,7 @@
+ #define	__WEAK(sym)	__asm__(".weak " __XSTRING(sym))
+ 
+ #if defined(__GNUC__)
+-#define	__IDSTRING(name,string)	__asm__(".ident\t\"" string "\"")
++#define	__IDSTRING(name,string)	struct __hack
+ #else
+ /*
+  * The following definition might not work well if used in header files,
+@@ -903,4 +904,84 @@
+ #define __align_down(x, y) __builtin_align_down(x, y)
+ #define __is_aligned(x, y) __builtin_is_aligned(x, y)
+ 
++/* Darwin Mach-O symbol-aliasing and availability macros */
++#ifndef __DARWIN_UNIX03
++#if defined(__LP64__) || (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && (__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ >= 1050))
++#define __DARWIN_UNIX03 1
++#else
++#define __DARWIN_UNIX03 0
++#endif
++#endif
++#ifndef __DARWIN_64_BIT_INO_T
++#define __DARWIN_64_BIT_INO_T 1
++#endif
++#ifndef __DARWIN_C_ANSI
++#define __DARWIN_C_ANSI 010000L
++#endif
++#ifndef __DARWIN_C_FULL
++#define __DARWIN_C_FULL 900000L
++#endif
++#ifndef __DARWIN_C_LEVEL
++#define __DARWIN_C_LEVEL __DARWIN_C_FULL
++#endif
++#ifndef __DARWIN_NULL
++#define __DARWIN_NULL NULL
++#endif
++
++#define __DARWIN_SUF_64_BIT_INO_T "$INODE64"
++#if defined(__i386__) && __DARWIN_UNIX03
++#define __DARWIN_SUF_UNIX03 "$UNIX2003"
++#else
++#define __DARWIN_SUF_UNIX03
++#endif
++
++#define __DARWIN_ALIAS(sym) __asm("_" __STRING(sym) __DARWIN_SUF_UNIX03)
++#define __DARWIN_ALIAS_C(sym) __asm("_" __STRING(sym) __DARWIN_SUF_UNIX03)
++#define __DARWIN_ALIAS_I(sym) __asm("_" __STRING(sym) __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)
++#if defined(__i386__) || defined(__x86_64__)
++#define __DARWIN_INODE64(sym) __asm("_" __STRING(sym) __DARWIN_SUF_64_BIT_INO_T)
++#else
++#define __DARWIN_INODE64(sym)
++#endif
++#define __DARWIN_1050(sym) __asm("_" __STRING(sym) "$1050")
++#define __DARWIN_1050ALIAS(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)
++#define __DARWIN_1050ALIAS_C(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_UNIX03)
++#define __DARWIN_1050ALIAS_I(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T __DARWIN_SUF_UNIX03)
++#define __DARWIN_1050INODE64(sym) __asm("_" __STRING(sym) "$1050" __DARWIN_SUF_64_BIT_INO_T)
++#define __DARWIN_EXTSN(sym) __asm("_" __STRING(sym) "$DARWIN_EXTSN")
++#define __DARWIN_EXTSN_C(sym) __asm("_" __STRING(sym) "$DARWIN_EXTSN")
++
++#ifndef __header_inline
++#define __header_inline static __inline
++#endif
++#ifndef __header_always_inline
++#define __header_always_inline static __inline __attribute__((__always_inline__))
++#endif
++
++#ifndef __OSX_AVAILABLE_STARTING
++#define __OSX_AVAILABLE_STARTING(_osx, _ios)
++#define __OSX_AVAILABLE_BUT_DEPRECATED(_osx, _osxDep, _ios, _iosDep)
++#define __OSX_AVAILABLE_BUT_DEPRECATED_MSG(_osx, _osxDep, _ios, _iosDep, _msg)
++#endif
++#ifndef __API_AVAILABLE
++#define __API_AVAILABLE(...)
++#define __API_DEPRECATED(...)
++#define __API_DEPRECATED_WITH_REPLACEMENT(...)
++#define __API_UNAVAILABLE(...)
++#define __SPI_AVAILABLE(...)
++#define __SPI_DEPRECATED(...)
++#endif
++#ifndef __OS_AVAILABILITY_MSG
++#define __OS_AVAILABILITY_MSG(_target, _availability, _msg)
++#endif
++#ifndef __WATCHOS_PROHIBITED
++#define __WATCHOS_PROHIBITED
++#define __TVOS_PROHIBITED
++#define __IOS_PROHIBITED
++#endif
++#ifndef __SWIFT_UNAVAILABLE
++#define __SWIFT_UNAVAILABLE
++#define __SWIFT_UNAVAILABLE_MSG(_msg)
++#endif
++
+ #endif /* !_SYS_CDEFS_H_ */
+diff -uraN original/freebsd-sysroot/usr/include/sys/dirent.h patched/freebsd-sysroot/usr/include/sys/dirent.h
+--- original/freebsd-sysroot/usr/include/sys/dirent.h	2026-10-04 05:44:17.845266545 +0000
++++ patched/freebsd-sysroot/usr/include/sys/dirent.h	2026-11-29 03:21:08.954787572 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)dirent.h	8.3 (Berkeley) 8/10/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef	_SYS_DIRENT_H_
+ #define	_SYS_DIRENT_H_
+@@ -64,17 +65,15 @@
+ 
+ struct dirent {
+ 	ino_t      d_fileno;		/* file number of entry */
+-	off_t      d_off;		/* directory offset of next entry */
++	__uint64_t d_seekoff;		/* seek offset (optional, used by servers) */
+ 	__uint16_t d_reclen;		/* length of this record */
+-	__uint8_t  d_type;		/* file type, see below */
+-	__uint8_t  d_pad0;
+ 	__uint16_t d_namlen;		/* length of string in d_name */
+-	__uint16_t d_pad1;
++	__uint8_t  d_type;		/* file type, see below */
+ #if __BSD_VISIBLE
+-#define	MAXNAMLEN	255
++#define	MAXNAMLEN	1023
+ 	char	d_name[MAXNAMLEN + 1];	/* name must be no longer than this */
+ #else
+-	char	d_name[255 + 1];	/* name must be no longer than this */
++	char	d_name[1023 + 1];	/* name must be no longer than this */
+ #endif
+ };
+ 
+diff -uraN original/freebsd-sysroot/usr/include/sys/errno.h patched/freebsd-sysroot/usr/include/sys/errno.h
+--- original/freebsd-sysroot/usr/include/sys/errno.h	2026-10-04 05:44:17.845266545 +0000
++++ patched/freebsd-sysroot/usr/include/sys/errno.h	2026-11-29 03:21:08.954787572 +0000
+@@ -35,6 +35,7 @@
+  *
+  *	@(#)errno.h	8.5 (Berkeley) 1/21/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_ERRNO_H_
+ #define _SYS_ERRNO_H_
+@@ -104,8 +105,9 @@
+ #define	ENOPROTOOPT	42		/* Protocol not available */
+ #define	EPROTONOSUPPORT	43		/* Protocol not supported */
+ #define	ESOCKTNOSUPPORT	44		/* Socket type not supported */
+-#define	EOPNOTSUPP	45		/* Operation not supported */
+-#define	ENOTSUP		EOPNOTSUPP	/* Operation not supported */
++#endif /* _POSIX_SOURCE */
++#define	ENOTSUP		45		/* Operation not supported */
++#ifndef _POSIX_SOURCE
+ #define	EPFNOSUPPORT	46		/* Protocol family not supported */
+ #define	EAFNOSUPPORT	47		/* Address family not supported by protocol family */
+ #define	EADDRINUSE	48		/* Address already in use */
+@@ -159,31 +161,46 @@
+ #define	EFTYPE		79		/* Inappropriate file type or format */
+ #define	EAUTH		80		/* Authentication error */
+ #define	ENEEDAUTH	81		/* Need authenticator */
+-#define	EIDRM		82		/* Identifier removed */
+-#define	ENOMSG		83		/* No message of desired type */
++#define	EPWROFF		82		/* Device power is off */
++#define	EDEVERR		83		/* Device error, e.g. paper out */
++#endif /* _POSIX_SOURCE */
+ #define	EOVERFLOW	84		/* Value too large to be stored in data type */
+-#define	ECANCELED	85		/* Operation canceled */
+-#define	EILSEQ		86		/* Illegal byte sequence */
+-#define	ENOATTR		87		/* Attribute not found */
++#ifndef _POSIX_SOURCE
++#define	EBADEXEC	85		/* Bad executable */
++#define	EBADARCH	86		/* Bad CPU type in executable */
++#define	ESHLIBVERS	87		/* Shared library version mismatch */
++#define	EBADMACHO	88		/* Malformed Macho file */
++#endif /* _POSIX_SOURCE */
++
++#define	ECANCELED	89		/* Operation canceled */
+ 
+-#define	EDOOFUS		88		/* Programming error */
++#define	EIDRM		90		/* Identifier removed */
++#define	ENOMSG		91		/* No message of desired type */
++#define	EILSEQ		92		/* Illegal byte sequence */
++#ifndef _POSIX_SOURCE
++#define	ENOATTR		93		/* Attribute not found */
+ #endif /* _POSIX_SOURCE */
+ 
+-#define	EBADMSG		89		/* Bad message */
+-#define	EMULTIHOP	90		/* Multihop attempted */
+-#define	ENOLINK		91		/* Link has been severed */
+-#define	EPROTO		92		/* Protocol error */
++#define	EBADMSG		94		/* Bad message */
++#define	EMULTIHOP	95		/* Reserved */
++#define	ENODATA		96		/* No message available on STREAM */
++#define	ENOLINK		97		/* Reserved */
++#define	ENOSR		98		/* No STREAM resources */
++#define	ENOSTR		99		/* Not a STREAM */
++#define	EPROTO		100		/* Protocol error */
++#define	ETIME		101		/* STREAM ioctl timeout */
+ 
+ #ifndef _POSIX_SOURCE
+-#define	ENOTCAPABLE	93		/* Capabilities insufficient */
+-#define	ECAPMODE	94		/* Not permitted in capability mode */
+-#define	ENOTRECOVERABLE	95		/* State not recoverable */
+-#define	EOWNERDEAD	96		/* Previous owner died */
+-#define	EINTEGRITY	97		/* Integrity check failed */
++#define	EOPNOTSUPP	102		/* Operation not supported on socket */
++#define	ENOPOLICY	103		/* No such policy registered */
+ #endif /* _POSIX_SOURCE */
+ 
++#define	ENOTRECOVERABLE	104		/* State not recoverable */
++#define	EOWNERDEAD	105		/* Previous owner died */
++
+ #ifndef _POSIX_SOURCE
+-#define	ELAST		97		/* Must be equal largest errno */
++#define	EQFULL		106		/* Interface output queue is full */
++#define	ELAST		106		/* Must be equal largest errno */
+ #endif /* _POSIX_SOURCE */
+ 
+ #if defined(_KERNEL) || defined(_WANT_KERNEL_ERRNO) || defined(_STANDALONE)
+diff -uraN original/freebsd-sysroot/usr/include/sys/fcntl.h patched/freebsd-sysroot/usr/include/sys/fcntl.h
+--- original/freebsd-sysroot/usr/include/sys/fcntl.h	2026-10-04 05:44:17.845266545 +0000
++++ patched/freebsd-sysroot/usr/include/sys/fcntl.h	2026-11-29 03:21:08.954787572 +0000
+@@ -35,6 +35,7 @@
+  *
+  *	@(#)fcntl.h	8.3 (Berkeley) 1/21/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_FCNTL_H_
+ #define	_SYS_FCNTL_H_
+@@ -108,40 +109,22 @@
+ #endif
+ 
+ /* Defined by POSIX 1003.1; BSD default, but must be distinct from O_RDONLY. */
+-#define	O_NOCTTY	0x8000		/* don't assign controlling terminal */
+-
+ #if __BSD_VISIBLE
+-/* Attempt to bypass buffer cache */
+-#define	O_DIRECT	0x00010000
++#define	O_EVTONLY	0x8000		/* descriptor requested for event notifications only */
+ #endif
++#define	O_NOCTTY	0x00020000	/* don't assign controlling terminal */
+ 
+ #if __POSIX_VISIBLE >= 200809
+-#define	O_DIRECTORY	0x00020000	/* Fail if not directory */
+-#define	O_EXEC		0x00040000	/* Open for execute only */
+-#define	O_SEARCH	O_EXEC
+-#endif
+-#ifdef	_KERNEL
+-#define	FEXEC		O_EXEC
+-#define	FSEARCH		O_SEARCH
+-#endif
+-
+-#if __POSIX_VISIBLE >= 200809
+-/* Defined by POSIX 1003.1-2008; BSD default, but reserve for future use. */
+-#define	O_TTY_INIT	0x00080000	/* Restore default termios attributes */
+-
+-#define	O_CLOEXEC	0x00100000
++#define	O_DIRECTORY	0x00100000	/* Fail if not directory */
+ #endif
+-
+ #if __BSD_VISIBLE
+-#define	O_VERIFY	0x00200000	/* open only after verification */
+-#define O_PATH		0x00400000	/* fd is only a path */
+-#define	O_RESOLVE_BENEATH 0x00800000	/* Do not allow name resolution to walk
+-					   out of cwd */
++#define	O_SYMLINK	0x00200000	/* allow open of a symlink */
+ #endif
+ 
+-#define	O_DSYNC		0x01000000	/* POSIX data sync */
+-#if __BSD_VISIBLE
+-#define	O_EMPTY_PATH	0x02000000
++#define	O_DSYNC		0x00400000	/* POSIX data sync */
++
++#if __POSIX_VISIBLE >= 200809
++#define	O_CLOEXEC	0x01000000
+ #endif
+ 
+ /*
+@@ -215,23 +198,17 @@
+  * to determine the target of relative file paths in the openat() and
+  * similar syscalls.
+  */
+-#define	AT_FDCWD		-100
++#define	AT_FDCWD		-2
+ 
+ /*
+  * Miscellaneous flags for the *at() syscalls.
+  */
+-#define	AT_EACCESS		0x0100	/* Check access using effective user
++#define	AT_EACCESS		0x0010	/* Check access using effective user
+ 					   and group ID */
+-#define	AT_SYMLINK_NOFOLLOW	0x0200	/* Do not follow symbolic links */
+-#define	AT_SYMLINK_FOLLOW	0x0400	/* Follow symbolic link */
+-#define	AT_REMOVEDIR		0x0800	/* Remove directory instead of file */
++#define	AT_SYMLINK_NOFOLLOW	0x0020	/* Do not follow symbolic links */
++#define	AT_SYMLINK_FOLLOW	0x0040	/* Follow symbolic link */
++#define	AT_REMOVEDIR		0x0080	/* Remove directory instead of file */
+ #endif	/* __POSIX_VISIBLE >= 200809 */
+-#if __BSD_VISIBLE
+-/* #define AT_UNUSED1		0x1000 *//* Was AT_BENEATH */
+-#define	AT_RESOLVE_BENEATH	0x2000	/* Do not allow name resolution
+-					   to walk out of dirfd */
+-#define	AT_EMPTY_PATH		0x4000	/* Operate on dirfd if path is empty */
+-#endif	/* __BSD_VISIBLE */
+ 
+ /*
+  * Constants used for fcntl(2)
+@@ -247,36 +224,26 @@
+ #define	F_GETOWN	5		/* get SIGIO/SIGURG proc/pgrp */
+ #define	F_SETOWN	6		/* set SIGIO/SIGURG proc/pgrp */
+ #endif
+-#if __BSD_VISIBLE
+-#define	F_OGETLK	7		/* get record locking information */
+-#define	F_OSETLK	8		/* set record locking information */
+-#define	F_OSETLKW	9		/* F_SETLK; wait if blocked */
+-#define	F_DUP2FD	10		/* duplicate file descriptor to arg */
+-#endif
+-#define	F_GETLK		11		/* get record locking information */
+-#define	F_SETLK		12		/* set record locking information */
+-#define	F_SETLKW	13		/* F_SETLK; wait if blocked */
+-#if __BSD_VISIBLE
+-#define	F_SETLK_REMOTE	14		/* debugging support for remote locks */
+-#define	F_READAHEAD	15		/* read ahead */
+-#define	F_RDAHEAD	16		/* Darwin compatible read ahead */
++#define	F_GETLK		7		/* get record locking information */
++#define	F_SETLK		8		/* set record locking information */
++#define	F_SETLKW	9		/* F_SETLK; wait if blocked */
++#if __BSD_VISIBLE
++#define	F_PREALLOCATE	42		/* Preallocate storage */
++#define	F_SETSIZE	43		/* Truncate a file without zeroing space */
++#define	F_RDADVISE	44		/* Issue an advisory read async with no copy to user */
++#define	F_RDAHEAD	45		/* turn read ahead off/on */
++#define	F_NOCACHE	48		/* turn data caching off/on */
++#define	F_GETPATH	50		/* return the full path of the fd */
++#define	F_FULLFSYNC	51		/* fsync + ask the drive to flush to the media */
++#define	F_BARRIERFSYNC	85		/* fsync + issue barrier to drive */
++#define	F_PEOFPOSMODE	3		/* Make it past all of the SEEK_ modes so that */
++#define	F_VOLPOSMODE	4		/* we can keep them in sync should we desire */
++#define	F_ALLOCATECONTIG 0x00000002	/* allocate contiguous space */
++#define	F_ALLOCATEALL	0x00000004	/* allocate all requested space or no space at all */
+ #endif
+ #if __POSIX_VISIBLE >= 200809
+-#define	F_DUPFD_CLOEXEC	17		/* Like F_DUPFD, but FD_CLOEXEC is set */
++#define	F_DUPFD_CLOEXEC	67		/* Like F_DUPFD, but FD_CLOEXEC is set */
+ #endif
+-#if __BSD_VISIBLE
+-#define	F_DUP2FD_CLOEXEC 18		/* Like F_DUP2FD, but FD_CLOEXEC is set */
+-#define	F_ADD_SEALS	19
+-#define	F_GET_SEALS	20
+-#define	F_ISUNIONSTACK	21		/* Kludge for libc, don't use it. */
+-#define	F_KINFO		22		/* Return kinfo_file for this fd */
+-
+-/* Seals (F_ADD_SEALS, F_GET_SEALS). */
+-#define	F_SEAL_SEAL	0x0001		/* Prevent adding sealings */
+-#define	F_SEAL_SHRINK	0x0002		/* May not shrink */
+-#define	F_SEAL_GROW	0x0004		/* May not grow */
+-#define	F_SEAL_WRITE	0x0008		/* May not write */
+-#endif	/* __BSD_VISIBLE */
+ 
+ /* file descriptor flags (F_GETFD, F_SETFD) */
+ #define	FD_CLOEXEC	1		/* close-on-exec flag */
+@@ -308,10 +275,24 @@
+ 	pid_t	l_pid;		/* lock owner */
+ 	short	l_type;		/* lock type: read/write, etc. */
+ 	short	l_whence;	/* type of l_start */
+-	int	l_sysid;	/* remote system id or zero for local */
+ };
+ 
+ #if __BSD_VISIBLE
++struct radvisory {
++	off_t	ra_offset;
++	int	ra_count;
++};
++
++typedef struct fstore {
++	unsigned int	fst_flags;	/* IN: flags word */
++	int		fst_posmode;	/* IN: indicates use of offset field */
++	off_t		fst_offset;	/* IN: start of the region */
++	off_t		fst_length;	/* IN: size of the region */
++	off_t		fst_bytesalloc;	/* OUT: number of bytes allocated */
++} fstore_t;
++#endif
++
++#if __BSD_VISIBLE
+ /*
+  * Old advisory file segment locking data type,
+  * before adding l_sysid.
+diff -uraN original/freebsd-sysroot/usr/include/sys/mman.h patched/freebsd-sysroot/usr/include/sys/mman.h
+--- original/freebsd-sysroot/usr/include/sys/mman.h	2026-10-04 05:44:17.849266622 +0000
++++ patched/freebsd-sysroot/usr/include/sys/mman.h	2026-11-29 03:21:08.962787723 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)mman.h	8.2 (Berkeley) 1/9/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_MMAN_H_
+ #define _SYS_MMAN_H_
+@@ -84,8 +85,8 @@
+ #define	MAP_RESERVED0080 0x0080	/* previously misimplemented MAP_INHERIT */
+ #define	MAP_RESERVED0100 0x0100	/* previously unimplemented MAP_NOEXTEND */
+ #define	MAP_HASSEMAPHORE 0x0200	/* region may contain semaphores */
+-#define	MAP_STACK	 0x0400	/* region grows down, like a stack */
+-#define	MAP_NOSYNC	 0x0800 /* page to but do not sync underlying file */
++#define	MAP_NOCACHE	 0x0400	/* don't cache pages for this mapping */
++#define	MAP_JIT		 0x0800	/* region is JIT-writable/executable */
+ 
+ /*
+  * Mapping type
+@@ -144,7 +145,7 @@
+ /*
+  * msync() flags
+  */
+-#define	MS_SYNC		0x0000	/* msync synchronously */
++#define	MS_SYNC		0x0010	/* msync synchronously */
+ #define MS_ASYNC	0x0001	/* return immediately */
+ #define MS_INVALIDATE	0x0002	/* invalidate all cached data */
+ 
+@@ -345,7 +346,7 @@
+ #if __POSIX_VISIBLE >= 199309
+ int	mlockall(int);
+ int	munlockall(void);
+-int	shm_open(const char *, int, mode_t);
++int	shm_open(const char *, int, ...);
+ int	shm_unlink(const char *);
+ #endif
+ #if __BSD_VISIBLE
+diff -uraN original/freebsd-sysroot/usr/include/sys/mount.h patched/freebsd-sysroot/usr/include/sys/mount.h
+--- original/freebsd-sysroot/usr/include/sys/mount.h	2026-10-04 05:44:17.849266622 +0000
++++ patched/freebsd-sysroot/usr/include/sys/mount.h	2026-11-29 03:21:08.958787648 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)mount.h	8.21 (Berkeley) 5/20/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_MOUNT_H_
+ #define _SYS_MOUNT_H_
+@@ -80,28 +81,22 @@
+ #define	MNAMELEN	1024		/* size of on/from name bufs */
+ #define	STATFS_VERSION	0x20140518	/* current version number */
+ struct statfs {
+-	uint32_t f_version;		/* structure version number */
+-	uint32_t f_type;		/* type of filesystem */
+-	uint64_t f_flags;		/* copy of mount exported flags */
+-	uint64_t f_bsize;		/* filesystem fragment size */
+-	uint64_t f_iosize;		/* optimal transfer block size */
+-	uint64_t f_blocks;		/* total data blocks in filesystem */
+-	uint64_t f_bfree;		/* free blocks in filesystem */
+-	int64_t	 f_bavail;		/* free blocks avail to non-superuser */
+-	uint64_t f_files;		/* total file nodes in filesystem */
+-	int64_t	 f_ffree;		/* free nodes avail to non-superuser */
+-	uint64_t f_syncwrites;		/* count of sync writes since mount */
+-	uint64_t f_asyncwrites;		/* count of async writes since mount */
+-	uint64_t f_syncreads;		/* count of sync reads since mount */
+-	uint64_t f_asyncreads;		/* count of async reads since mount */
+-	uint64_t f_spare[10];		/* unused spare */
+-	uint32_t f_namemax;		/* maximum filename length */
++	uint32_t f_bsize;		/* fundamental file system block size */
++	int32_t	 f_iosize;		/* optimal transfer block size */
++	uint64_t f_blocks;		/* total data blocks in file system */
++	uint64_t f_bfree;		/* free blocks in fs */
++	uint64_t f_bavail;		/* free blocks avail to non-superuser */
++	uint64_t f_files;		/* total file nodes in file system */
++	uint64_t f_ffree;		/* free file nodes in fs */
++	fsid_t	  f_fsid;		/* file system id */
+ 	uid_t	  f_owner;		/* user that mounted the filesystem */
+-	fsid_t	  f_fsid;		/* filesystem id */
+-	char	  f_charspare[80];	    /* spare string space */
++	uint32_t f_type;		/* type of filesystem */
++	uint32_t f_flags;		/* copy of mount exported flags */
++	uint32_t f_fssubtype;		/* fs sub-type (flavor) */
+ 	char	  f_fstypename[MFSNAMELEN]; /* filesystem type name */
+-	char	  f_mntfromname[MNAMELEN];  /* mounted filesystem */
+ 	char	  f_mntonname[MNAMELEN];    /* directory on which mounted */
++	char	  f_mntfromname[MNAMELEN];  /* mounted filesystem */
++	uint32_t f_reserved[8];		/* For future use */
+ };
+ 
+ #if defined(_WANT_FREEBSD11_STATFS) || defined(_KERNEL)
+@@ -1154,15 +1149,15 @@
+ int	fhreadlink(struct fhandle *, char *, size_t);
+ int	fhstat(const struct fhandle *, struct stat *);
+ int	fhstatfs(const struct fhandle *, struct statfs *);
+-int	fstatfs(int, struct statfs *);
++int	fstatfs(int, struct statfs *) __DARWIN_INODE64(fstatfs);
+ int	getfh(const char *, fhandle_t *);
+ int	getfhat(int, char *, struct fhandle *, int);
+-int	getfsstat(struct statfs *, long, int);
+-int	getmntinfo(struct statfs **, int);
++int	getfsstat(struct statfs *, int, int) __DARWIN_INODE64(getfsstat);
++int	getmntinfo(struct statfs **, int) __DARWIN_INODE64(getmntinfo);
+ int	lgetfh(const char *, fhandle_t *);
+ int	mount(const char *, const char *, int, void *);
+ int	nmount(struct iovec *, unsigned int, int);
+-int	statfs(const char *, struct statfs *);
++int	statfs(const char *, struct statfs *) __DARWIN_INODE64(statfs);
+ int	unmount(const char *, int);
+ 
+ /* C library stuff */
+diff -uraN original/freebsd-sysroot/usr/include/sys/_pthreadtypes.h patched/freebsd-sysroot/usr/include/sys/_pthreadtypes.h
+--- original/freebsd-sysroot/usr/include/sys/_pthreadtypes.h	2026-10-04 05:44:17.841266469 +0000
++++ patched/freebsd-sysroot/usr/include/sys/_pthreadtypes.h	2026-11-29 03:21:08.954787572 +0000
+@@ -1110,20 +1110,72 @@
+ // 
+ // #endif  /* !_THR_PRIVATE_H */
+ // End provenance source
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ 
+ #pragma once
+ 
+-struct pthread;
+-typedef struct pthread *pthread_t;
+-struct pthread_mutex;
+-typedef struct pthread_mutex *pthread_mutex_t;
+-struct pthread_mutex_attr;
+-typedef struct pthread_mutex_attr *pthread_mutexattr_t;
+-struct pthread_cond;
+-typedef struct pthread_cond *pthread_cond_t;
+-struct pthread_cond_attr;
+-typedef struct pthread_cond_attr *pthread_condattr_t;
++#ifdef __LP64__
++#define __PTHREAD_SIZE__           8176
++#define __PTHREAD_ATTR_SIZE__      56
++#define __PTHREAD_MUTEXATTR_SIZE__ 8
++#define __PTHREAD_MUTEX_SIZE__     56
++#define __PTHREAD_CONDATTR_SIZE__  8
++#define __PTHREAD_COND_SIZE__      40
++#define __PTHREAD_ONCE_SIZE__      8
++#define __PTHREAD_RWLOCK_SIZE__    192
++#define __PTHREAD_RWLOCKATTR_SIZE__ 16
++#else
++#define __PTHREAD_SIZE__           4088
++#define __PTHREAD_ATTR_SIZE__      36
++#define __PTHREAD_MUTEXATTR_SIZE__ 8
++#define __PTHREAD_MUTEX_SIZE__     40
++#define __PTHREAD_CONDATTR_SIZE__  4
++#define __PTHREAD_COND_SIZE__      24
++#define __PTHREAD_ONCE_SIZE__      4
++#define __PTHREAD_RWLOCK_SIZE__    124
++#define __PTHREAD_RWLOCKATTR_SIZE__ 12
++#endif
++
++struct __darwin_pthread_handler_rec {
++	void (*__routine)(void *);
++	void *__arg;
++	struct __darwin_pthread_handler_rec *__next;
++};
++
++struct _opaque_pthread_attr_t { long __sig; char __opaque[__PTHREAD_ATTR_SIZE__]; };
++struct _opaque_pthread_cond_t { long __sig; char __opaque[__PTHREAD_COND_SIZE__]; };
++struct _opaque_pthread_condattr_t { long __sig; char __opaque[__PTHREAD_CONDATTR_SIZE__]; };
++struct _opaque_pthread_mutex_t { long __sig; char __opaque[__PTHREAD_MUTEX_SIZE__]; };
++struct _opaque_pthread_mutexattr_t { long __sig; char __opaque[__PTHREAD_MUTEXATTR_SIZE__]; };
++struct _opaque_pthread_once_t { long __sig; char __opaque[__PTHREAD_ONCE_SIZE__]; };
++struct _opaque_pthread_rwlock_t { long __sig; char __opaque[__PTHREAD_RWLOCK_SIZE__]; };
++struct _opaque_pthread_rwlockattr_t { long __sig; char __opaque[__PTHREAD_RWLOCKATTR_SIZE__]; };
++struct _opaque_pthread_t {
++	long __sig;
++	struct __darwin_pthread_handler_rec *__cleanup_stack;
++	char __opaque[__PTHREAD_SIZE__];
++};
++
++typedef struct _opaque_pthread_t *__darwin_pthread_t;
++typedef struct _opaque_pthread_attr_t __darwin_pthread_attr_t;
++typedef struct _opaque_pthread_mutex_t __darwin_pthread_mutex_t;
++typedef struct _opaque_pthread_mutexattr_t __darwin_pthread_mutexattr_t;
++typedef struct _opaque_pthread_cond_t __darwin_pthread_cond_t;
++typedef struct _opaque_pthread_condattr_t __darwin_pthread_condattr_t;
++typedef struct _opaque_pthread_once_t __darwin_pthread_once_t;
++typedef struct _opaque_pthread_rwlock_t __darwin_pthread_rwlock_t;
++typedef struct _opaque_pthread_rwlockattr_t __darwin_pthread_rwlockattr_t;
++typedef unsigned long __darwin_pthread_key_t;
++
++#ifndef _PTHREAD_T_DECLARED
++#define _PTHREAD_T_DECLARED
++typedef __darwin_pthread_t pthread_t;
++#endif
++typedef __darwin_pthread_mutex_t pthread_mutex_t;
++typedef __darwin_pthread_mutexattr_t pthread_mutexattr_t;
++typedef __darwin_pthread_cond_t pthread_cond_t;
++typedef __darwin_pthread_condattr_t pthread_condattr_t;
+ struct pthread_barrier;
+ typedef struct pthread_barrier *pthread_barrier_t;
+ struct pthread_barrierattr;
+@@ -1134,16 +1186,15 @@
+ typedef struct pthread_cleanup *pthread_cleanup_t;
+ struct pthread_atfork;
+ typedef struct pthread_atfork *pthread_atfork_t;
+-struct pthread_attr;
+-typedef struct pthread_attr *pthread_attr_t;
++#ifndef _PTHREAD_ATTR_T
++#define _PTHREAD_ATTR_T
++typedef __darwin_pthread_attr_t pthread_attr_t;
++#endif
+ struct pthread_prio;
+ typedef struct pthread_prio *pthread_prio_t;
+-struct pthread_rwlockattr;
+-typedef struct pthread_rwlockattr *pthread_rwlockattr_t;
+-struct pthread_rwlock;
+-typedef struct pthread_rwlock *pthread_rwlock_t;
++typedef __darwin_pthread_rwlockattr_t pthread_rwlockattr_t;
++typedef __darwin_pthread_rwlock_t pthread_rwlock_t;
+ struct pthread_specific_elem;
+ typedef struct pthread_specific_elem *pthread_specific_elem_t;
+-typedef int pthread_key_t;
+-struct pthread_once { int state; void *mutex; };
+-typedef struct pthread_once pthread_once_t;
++typedef __darwin_pthread_key_t pthread_key_t;
++typedef __darwin_pthread_once_t pthread_once_t;
+diff -uraN original/freebsd-sysroot/usr/include/sys/resource.h patched/freebsd-sysroot/usr/include/sys/resource.h
+--- original/freebsd-sysroot/usr/include/sys/resource.h	2026-10-04 05:44:17.849266622 +0000
++++ patched/freebsd-sysroot/usr/include/sys/resource.h	2026-11-29 03:21:08.958787648 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)resource.h	8.4 (Berkeley) 1/9/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_RESOURCE_H_
+ #define	_SYS_RESOURCE_H_
+@@ -105,19 +106,13 @@
+ #define	RLIMIT_DATA	2		/* data size */
+ #define	RLIMIT_STACK	3		/* stack size */
+ #define	RLIMIT_CORE	4		/* core file size */
+-#define	RLIMIT_RSS	5		/* resident set size */
++#define	RLIMIT_AS	5		/* address space (resident set size) */
++#define	RLIMIT_RSS	RLIMIT_AS	/* source compatibility alias */
+ #define	RLIMIT_MEMLOCK	6		/* locked-in-memory address space */
+ #define	RLIMIT_NPROC	7		/* number of processes */
+ #define	RLIMIT_NOFILE	8		/* number of open files */
+-#define	RLIMIT_SBSIZE	9		/* maximum size of all socket buffers */
+-#define	RLIMIT_VMEM	10		/* virtual process size (incl. mmap) */
+-#define	RLIMIT_AS	RLIMIT_VMEM	/* standard name for RLIMIT_VMEM */
+-#define	RLIMIT_NPTS	11		/* pseudo-terminals */
+-#define	RLIMIT_SWAP	12		/* swap used */
+-#define	RLIMIT_KQUEUES	13		/* kqueues allocated */
+-#define	RLIMIT_UMTXP	14		/* process-shared umtx */
+ 
+-#define	RLIM_NLIMITS	15		/* number of resource limits */
++#define	RLIM_NLIMITS	9		/* number of resource limits */
+ 
+ #define	RLIM_INFINITY	((rlim_t)(((__uint64_t)1 << 63) - 1))
+ #define	RLIM_SAVED_MAX	RLIM_INFINITY
+@@ -182,10 +177,10 @@
+ 
+ __BEGIN_DECLS
+ /* XXX 2nd arg to [gs]etpriority() should be an id_t */
+-int	getpriority(int, int);
++int	getpriority(int, id_t);
+ int	getrlimit(int, struct rlimit *);
+ int	getrusage(int, struct rusage *);
+-int	setpriority(int, int, int);
++int	setpriority(int, id_t, int);
+ int	setrlimit(int, const struct rlimit *);
+ __END_DECLS
+ 
+diff -uraN original/freebsd-sysroot/usr/include/sys/sched.h patched/freebsd-sysroot/usr/include/sys/sched.h
+--- original/freebsd-sysroot/usr/include/sys/sched.h	2026-10-04 05:44:17.853266698 +0000
++++ patched/freebsd-sysroot/usr/include/sys/sched.h	2026-11-29 03:21:08.958787648 +0000
+@@ -521,17 +521,31 @@
+ // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+ // SOFTWARE.
+ // End provenance source
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #pragma once
+ 
+ 
++#define SCHED_OTHER 1
++#define SCHED_RR 2
++#define SCHED_FIFO 4
++
+ struct sched_param {
+   // Process or thread execution scheduling priority.
+   int sched_priority;
++  char __opaque[4];
+ };
+ 
+ #include <sys/cdefs.h>
+ #include <sys/_types.h>
++#ifndef _PID_T_DECLARED
++typedef __pid_t pid_t;
++#define _PID_T_DECLARED
++#endif
++#ifndef _SIZE_T_DECLARED
++typedef __size_t size_t;
++#define _SIZE_T_DECLARED
++#endif
+ #include <sys/_timespec.h>
+ #include <llvm-libc-types/cpu_set_t.h>
+ 
+diff -uraN original/freebsd-sysroot/usr/include/sys/signal.h patched/freebsd-sysroot/usr/include/sys/signal.h
+--- original/freebsd-sysroot/usr/include/sys/signal.h	2026-10-04 05:44:17.853266698 +0000
++++ patched/freebsd-sysroot/usr/include/sys/signal.h	2026-11-29 03:21:08.962787723 +0000
+@@ -35,6 +35,7 @@
+  *
+  *	@(#)signal.h	8.4 (Berkeley) 5/4/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_SIGNAL_H_
+ #define	_SYS_SIGNAL_H_
+@@ -139,7 +140,7 @@
+ #define	SIG_IGN		((__sighandler_t *)1)
+ #define	SIG_ERR		((__sighandler_t *)-1)
+ /* #define	SIG_CATCH	((__sighandler_t *)2) See signalvar.h */
+-#define SIG_HOLD        ((__sighandler_t *)3)
++#define SIG_HOLD        ((__sighandler_t *)5)
+ 
+ /*
+  * Type of a signal handling function.
+@@ -216,7 +217,7 @@
+ 
+ #define	SIGEV_NONE	0		/* No async notification. */
+ #define	SIGEV_SIGNAL	1		/* Generate a queued signal. */
+-#define	SIGEV_THREAD	2		/* Call back from another pthread. */
++#define	SIGEV_THREAD	3		/* Call back from another pthread. */
+ #if __BSD_VISIBLE
+ #define	SIGEV_KEVENT	3		/* Generate a kevent. */
+ #define	SIGEV_THREAD_ID	4		/* Send signal to a kernel thread. */
+@@ -370,8 +371,8 @@
+ 		void    (*__sa_handler)(int);
+ 		void    (*__sa_sigaction)(int, struct __siginfo *, void *);
+ 	} __sigaction_u;		/* signal handler */
+-	int	sa_flags;		/* see signal options below */
+ 	sigset_t sa_mask;		/* signal mask to apply */
++	int	sa_flags;		/* see signal options below */
+ };
+ 
+ #define	sa_handler	__sigaction_u.__sa_handler
+@@ -430,7 +431,7 @@
+ #define	SS_ONSTACK	0x0001	/* take signal on alternate stack */
+ #define	SS_DISABLE	0x0004	/* disable taking signals on alternate stack */
+ #define	MINSIGSTKSZ	__MINSIGSTKSZ		/* minimum stack size */
+-#define	SIGSTKSZ	(MINSIGSTKSZ + 32768)	/* recommended stack size */
++#define	SIGSTKSZ	131072			/* recommended stack size */
+ #endif
+ 
+ /*
+diff -uraN original/freebsd-sysroot/usr/include/sys/stat.h patched/freebsd-sysroot/usr/include/sys/stat.h
+--- original/freebsd-sysroot/usr/include/sys/stat.h	2026-10-04 05:44:17.853266698 +0000
++++ patched/freebsd-sysroot/usr/include/sys/stat.h	2026-11-29 03:21:08.958787648 +0000
+@@ -35,6 +35,7 @@
+  *
+  *	@(#)stat.h	8.12 (Berkeley) 6/16/95
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_STAT_H_
+ #define	_SYS_STAT_H_
+@@ -152,42 +153,25 @@
+ };
+ #endif /* _WANT_FREEBSD11_STAT || _KERNEL */
+ 
+-#if defined(__i386__)
+-#define	__STAT_TIME_T_EXT	1
+-#endif
+-
+ struct stat {
+ 	dev_t     st_dev;		/* inode's device */
+-	ino_t	  st_ino;		/* inode's number */
+-	nlink_t	  st_nlink;		/* number of hard links */
+ 	mode_t	  st_mode;		/* inode protection mode */
+-	__int16_t st_padding0;
++	nlink_t	  st_nlink;		/* number of hard links */
++	ino_t	  st_ino;		/* inode's number */
+ 	uid_t	  st_uid;		/* user ID of the file's owner */
+ 	gid_t	  st_gid;		/* group ID of the file's group */
+-	__int32_t st_padding1;
+ 	dev_t     st_rdev;		/* device type */
+-#ifdef	__STAT_TIME_T_EXT
+-	__int32_t st_atim_ext;
+-#endif
+ 	struct	timespec st_atim;	/* time of last access */
+-#ifdef	__STAT_TIME_T_EXT
+-	__int32_t st_mtim_ext;
+-#endif
+ 	struct	timespec st_mtim;	/* time of last data modification */
+-#ifdef	__STAT_TIME_T_EXT
+-	__int32_t st_ctim_ext;
+-#endif
+ 	struct	timespec st_ctim;	/* time of last file status change */
+-#ifdef	__STAT_TIME_T_EXT
+-	__int32_t st_btim_ext;
+-#endif
+ 	struct	timespec st_birthtim;	/* time of file creation */
+ 	off_t	  st_size;		/* file size, in bytes */
+ 	blkcnt_t st_blocks;		/* blocks allocated for file */
+ 	blksize_t st_blksize;		/* optimal blocksize for I/O */
+-	fflags_t  st_flags;		/* user defined flags for file */
+-	__uint64_t st_gen;		/* file generation number */
+-	__uint64_t st_spare[10];
++	__uint32_t st_flags;		/* user defined flags for file */
++	__uint32_t st_gen;		/* file generation number */
++	__int32_t st_lspare;		/* RESERVED: DO NOT USE! */
++	__int64_t st_qspare[2];		/* RESERVED: DO NOT USE! */
+ };
+ 
+ #ifdef _KERNEL
+@@ -317,7 +301,7 @@
+  * These two bits are defined in MacOS X.  They are not currently used in
+  * FreeBSD.
+  */
+-#if 0
++#if 1
+ #define	UF_COMPRESSED	0x00000020	/* file is compressed */
+ #define	UF_TRACKED	0x00000040	/* renames and deletes are tracked */
+ #endif
+@@ -361,12 +345,12 @@
+ #ifndef _KERNEL
+ __BEGIN_DECLS
+ #if __BSD_VISIBLE
+-int	chflags(const char *, unsigned long);
+-int	chflagsat(int, const char *, unsigned long, int);
++int	chflags(const char *, unsigned int);
++int	chflagsat(int, const char *, unsigned int, int);
+ #endif
+ int	chmod(const char *, mode_t);
+ #if __BSD_VISIBLE
+-int	fchflags(int, unsigned long);
++int	fchflags(int, unsigned int);
+ #endif
+ #if __POSIX_VISIBLE >= 200112
+ int	fchmod(int, mode_t);
+@@ -377,13 +361,13 @@
+ int	utimensat(int fd, const char *path, const struct timespec times[2],
+ 		int flag);
+ #endif
+-int	fstat(int, struct stat *);
++int	fstat(int, struct stat *) __DARWIN_INODE64(fstat);
+ #if __BSD_VISIBLE
+-int	lchflags(const char *, unsigned long);
++int	lchflags(const char *, unsigned int);
+ int	lchmod(const char *, mode_t);
+ #endif
+ #if __POSIX_VISIBLE >= 200112
+-int	lstat(const char * __restrict, struct stat * __restrict);
++int	lstat(const char * __restrict, struct stat * __restrict) __DARWIN_INODE64(lstat);
+ #endif
+ int	mkdir(const char *, mode_t);
+ int	mkfifo(const char *, mode_t);
+@@ -391,10 +375,10 @@
+ int	mknod(const char *, mode_t, dev_t);
+ #define	_MKNOD_DECLARED
+ #endif
+-int	stat(const char * __restrict, struct stat * __restrict);
++int	stat(const char * __restrict, struct stat * __restrict) __DARWIN_INODE64(stat);
+ mode_t	umask(mode_t);
+ #if __POSIX_VISIBLE >= 200809
+-int	fstatat(int, const char *, struct stat *, int);
++int	fstatat(int, const char *, struct stat *, int) __DARWIN_INODE64(fstatat);
+ int	mkdirat(int, const char *, mode_t);
+ int	mkfifoat(int, const char *, mode_t);
+ #endif
+diff -uraN original/freebsd-sysroot/usr/include/sys/sysctl.h patched/freebsd-sysroot/usr/include/sys/sysctl.h
+--- original/freebsd-sysroot/usr/include/sys/sysctl.h	2026-10-04 05:44:17.853266698 +0000
++++ patched/freebsd-sysroot/usr/include/sys/sysctl.h	2026-11-29 03:21:08.962787723 +0000
+@@ -33,6 +33,7 @@
+  *
+  *	@(#)sysctl.h	8.1 (Berkeley) 6/2/93
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_SYSCTL_H_
+ #define	_SYS_SYSCTL_H_
+@@ -983,8 +984,9 @@
+ #define	KERN_IOV_MAX		35	/* int: value of UIO_MAXIOV */
+ #define	KERN_HOSTUUID		36	/* string: host UUID identifier */
+ #define	KERN_ARND		37	/* int: from arc4rand() */
+-#define	KERN_MAXPHYS		38	/* int: MAXPHYS value */
++#define	KERN_PROCARGS		38	/* node: process arguments */
+ #define	KERN_LOCKF		39	/* struct: lockf reports */
++#define	KERN_PROCARGS2		49	/* node: process arguments (v2) */
+ /*
+  * KERN_PROC subtypes
+  */
+@@ -1049,6 +1051,7 @@
+ #define	HW_FLOATINGPT	10		/* int: has HW floating point? */
+ #define	HW_MACHINE_ARCH	11		/* string: machine architecture */
+ #define	HW_REALMEM	12		/* int: 'real' memory */
++#define	HW_MEMSIZE	24		/* uint64_t: physical ram size */
+ 
+ /*
+  * CTL_USER definitions
+@@ -1183,9 +1186,11 @@
+ 	    struct sysctl_req *);
+ #else	/* !_KERNEL */
+ #include <sys/cdefs.h>
++#include <sys/types.h>
++#include <stddef.h>
+ 
+ __BEGIN_DECLS
+-int	sysctl(const int *, u_int, void *, size_t *, const void *, size_t);
++int	sysctl(const int *, unsigned int, void *, size_t *, const void *, size_t);
+ int	sysctlbyname(const char *, void *, size_t *, const void *, size_t);
+ int	sysctlnametomib(const char *, int *, size_t *);
+ __END_DECLS
+diff -uraN original/freebsd-sysroot/usr/include/sys/_types.h patched/freebsd-sysroot/usr/include/sys/_types.h
+--- original/freebsd-sysroot/usr/include/sys/_types.h	2026-10-04 05:44:17.841266469 +0000
++++ patched/freebsd-sysroot/usr/include/sys/_types.h	2026-11-29 03:21:08.954787572 +0000
+@@ -25,6 +25,7 @@
+  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+  * SUCH DAMAGE.
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS__TYPES_H_
+ #define _SYS__TYPES_H_
+@@ -37,28 +38,28 @@
+  */
+ typedef	__int32_t	__blksize_t;	/* file block size */
+ typedef	__int64_t	__blkcnt_t;	/* file block count */
+-typedef	__int32_t	__clockid_t;	/* clock_gettime()... */
++typedef	unsigned int	__clockid_t;	/* clock_gettime()... */
+ typedef	__uint32_t	__fflags_t;	/* file flags */
+-typedef	__uint64_t	__fsblkcnt_t;
+-typedef	__uint64_t	__fsfilcnt_t;
++typedef	unsigned int	__fsblkcnt_t;
++typedef	unsigned int	__fsfilcnt_t;
+ typedef	__uint32_t	__gid_t;
+-typedef	__int64_t	__id_t;		/* can hold a gid_t, pid_t, or uid_t */
++typedef	__uint32_t	__id_t;		/* can hold a gid_t, pid_t, or uid_t */
+ typedef	__uint64_t	__ino_t;	/* inode number */
+-typedef	long		__key_t;	/* IPC key (for Sys V IPC) */
++typedef	__int32_t	__key_t;	/* IPC key (for Sys V IPC) */
+ typedef	__int32_t	__lwpid_t;	/* Thread ID (a.k.a. LWP) */
+ typedef	__uint16_t	__mode_t;	/* permissions */
+ typedef	int		__accmode_t;	/* access permissions */
+ typedef	int		__nl_item;
+-typedef	__uint64_t	__nlink_t;	/* link count */
++typedef	__uint16_t	__nlink_t;	/* link count */
+ typedef	__int64_t	__off_t;	/* file offset */
+ typedef	__int64_t	__off64_t;	/* file offset (alias) */
+ typedef	__int32_t	__pid_t;	/* process [group] */
+-typedef	__int64_t	__rlim_t;	/* resource limit - intentionally */
++typedef	__uint64_t	__rlim_t;	/* resource limit - intentionally */
+ 					/* signed, because of legacy code */
+ 					/* that uses -1 for RLIM_INFINITY */
+ typedef	__uint8_t	__sa_family_t;
+ typedef	__uint32_t	__socklen_t;
+-typedef	long		__suseconds_t;	/* microseconds (signed) */
++typedef	__int32_t	__suseconds_t;	/* microseconds (signed) */
+ typedef	struct __timer	*__timer_t;	/* timer_gettime()... */
+ typedef	struct __mq	*__mqd_t;	/* mq_open()... */
+ typedef	__uint32_t	__uid_t;
+@@ -108,7 +109,7 @@
+ #endif
+ } __max_align_t;
+ 
+-typedef	__uint64_t	__dev_t;	/* device number */
++typedef	__int32_t	__dev_t;	/* device number */
+ 
+ typedef	__uint32_t	__fixpt_t;	/* fixed point number */
+ 
+diff -uraN original/freebsd-sysroot/usr/include/sys/unistd.h patched/freebsd-sysroot/usr/include/sys/unistd.h
+--- original/freebsd-sysroot/usr/include/sys/unistd.h	2026-10-04 05:44:17.853266698 +0000
++++ patched/freebsd-sysroot/usr/include/sys/unistd.h	2026-11-29 03:21:08.958787648 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)unistd.h	8.2 (Berkeley) 1/7/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_UNISTD_H_
+ #define	_SYS_UNISTD_H_
+@@ -110,8 +111,8 @@
+ #define	SEEK_END	2	/* set file offset to EOF plus offset */
+ #endif
+ #if __BSD_VISIBLE
+-#define	SEEK_DATA	3	/* set file offset to next data past offset */
+-#define	SEEK_HOLE	4	/* set file offset to next hole past offset */
++#define	SEEK_HOLE	3	/* set file offset to next hole past offset */
++#define	SEEK_DATA	4	/* set file offset to next data past offset */
+ #endif
+ 
+ #ifndef _POSIX_SOURCE
+@@ -133,19 +134,19 @@
+ #define	_PC_VDISABLE		 9
+ 
+ #if __POSIX_VISIBLE >= 199309
+-#define	_PC_ASYNC_IO		53
+-#define	_PC_PRIO_IO		54
+-#define	_PC_SYNC_IO		55
++#define	_PC_ASYNC_IO		17
++#define	_PC_PRIO_IO		19
++#define	_PC_SYNC_IO		25
+ #endif
+ 
+ #if __POSIX_VISIBLE >= 200112
+-#define	_PC_ALLOC_SIZE_MIN	10
+-#define	_PC_FILESIZEBITS	12
+-#define	_PC_REC_INCR_XFER_SIZE	14
+-#define	_PC_REC_MAX_XFER_SIZE	15
+-#define	_PC_REC_MIN_XFER_SIZE	16
+-#define	_PC_REC_XFER_ALIGN	17
+-#define	_PC_SYMLINK_MAX		18
++#define	_PC_ALLOC_SIZE_MIN	16
++#define	_PC_FILESIZEBITS	18
++#define	_PC_REC_INCR_XFER_SIZE	20
++#define	_PC_REC_MAX_XFER_SIZE	21
++#define	_PC_REC_MIN_XFER_SIZE	22
++#define	_PC_REC_XFER_ALIGN	23
++#define	_PC_SYMLINK_MAX		24
+ #endif
+ 
+ #if __BSD_VISIBLE
+@@ -158,7 +159,7 @@
+ #endif
+ 
+ /* From OpenSolaris, used by SEEK_DATA/SEEK_HOLE. */
+-#define	_PC_MIN_HOLE_SIZE	21
++#define	_PC_MIN_HOLE_SIZE	27
+ 
+ #if __BSD_VISIBLE
+ /*
+@@ -210,6 +211,9 @@
+  */
+ #define	CLOSE_RANGE_CLOEXEC	(1<<2)
+ 
++#define	_CS_DARWIN_USER_DIR		65536
++#define	_CS_DARWIN_USER_TEMP_DIR	65537
++#define	_CS_DARWIN_USER_CACHE_DIR	65538
+ #endif /* __BSD_VISIBLE */
+ 
+ #endif /* !_SYS_UNISTD_H_ */
+diff -uraN original/freebsd-sysroot/usr/include/sys/wait.h patched/freebsd-sysroot/usr/include/sys/wait.h
+--- original/freebsd-sysroot/usr/include/sys/wait.h	2026-10-04 05:44:17.857266774 +0000
++++ patched/freebsd-sysroot/usr/include/sys/wait.h	2026-11-29 03:21:08.958787648 +0000
+@@ -30,6 +30,7 @@
+  *
+  *	@(#)wait.h	8.2 (Berkeley) 7/10/94
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _SYS_WAIT_H_
+ #define _SYS_WAIT_H_
+@@ -52,13 +53,13 @@
+ 
+ #define	_WSTATUS(x)	(_W_INT(x) & 0177)
+ #define	_WSTOPPED	0177		/* _WSTATUS if process is stopped */
+-#define	WIFSTOPPED(x)	(_WSTATUS(x) == _WSTOPPED)
+ #define	WSTOPSIG(x)	(_W_INT(x) >> 8)
+-#define	WIFSIGNALED(x)	(_WSTATUS(x) != _WSTOPPED && _WSTATUS(x) != 0 && (x) != 0x13)
++#define	WIFSTOPPED(x)	(_WSTATUS(x) == _WSTOPPED && WSTOPSIG(x) != 0x13)
++#define	WIFSIGNALED(x)	(_WSTATUS(x) != _WSTOPPED && _WSTATUS(x) != 0)
+ #define	WTERMSIG(x)	(_WSTATUS(x))
+ #define	WIFEXITED(x)	(_WSTATUS(x) == 0)
+-#define	WEXITSTATUS(x)	(_W_INT(x) >> 8)
+-#define	WIFCONTINUED(x)	(x == 0x13)	/* 0x13 == SIGCONT */
++#define	WEXITSTATUS(x)	((_W_INT(x) >> 8) & 0x000000ff)
++#define	WIFCONTINUED(x)	(_WSTATUS(x) == _WSTOPPED && WSTOPSIG(x) == 0x13)
+ #if __BSD_VISIBLE
+ #define	WCOREDUMP(x)	(_W_INT(x) & WCOREFLAG)
+ 
+@@ -78,10 +79,10 @@
+  */
+ #define	WNOHANG		1	/* Don't hang in wait. */
+ #define	WUNTRACED	2	/* Tell about stopped, untraced children. */
+-#define	WSTOPPED	WUNTRACED   /* SUS compatibility */
+-#define	WCONTINUED	4	/* Report a job control continued process. */
+-#define	WNOWAIT		8	/* Poll only. Don't delete the proc entry. */
+-#define	WEXITED		16	/* Wait for exited processes. */
++#define	WEXITED		0x00000004  /* [XSI] Processes which have exitted */
++#define	WSTOPPED	0x00000008  /* [XSI] Any child stopped by signal */
++#define	WCONTINUED	0x00000010  /* [XSI] Any child stopped then continued */
++#define	WNOWAIT		0x00000020  /* [XSI] Leave process returned waitable */
+ #define	WTRAPPED	32	/* Wait for a process to hit a trap or
+ 				   a breakpoint. */
+ 
+@@ -105,14 +106,9 @@
+ 	 * The numerical values are kept synchronized with the Solaris
+ 	 * values.
+ 	 */
++	P_ALL,			/* All processes. */
+ 	P_PID,			/* A process identifier. */
+-	P_PPID,			/* A parent process identifier.	*/
+ 	P_PGID,			/* A process group identifier. */
+-	P_SID,			/* A session identifier. */
+-	P_CID,			/* A scheduling class identifier. */
+-	P_UID,			/* A user identifier. */
+-	P_GID,			/* A group identifier. */
+-	P_ALL,			/* All processes. */
+ 	P_LWPID,		/* An LWP identifier. */
+ 	P_TASKID,		/* A task identifier. */
+ 	P_PROJID,		/* A project identifier. */
+diff -uraN original/freebsd-sysroot/usr/include/wctype.h patched/freebsd-sysroot/usr/include/wctype.h
+--- original/freebsd-sysroot/usr/include/wctype.h	2026-10-04 05:44:17.857266774 +0000
++++ patched/freebsd-sysroot/usr/include/wctype.h	2026-11-29 03:21:08.946787421 +0000
+@@ -28,6 +28,7 @@
+  *	citrus Id: wctype.h,v 1.4 2000/12/21 01:50:21 itojun Exp
+  *	$NetBSD: wctype.h,v 1.3 2000/12/22 14:16:16 itojun Exp $
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #ifndef _WCTYPE_H_
+ #define	_WCTYPE_H_
+@@ -35,7 +36,6 @@
+ #include <sys/cdefs.h>
+ #include <sys/_types.h>
+ 
+-#include <_ctype.h>
+ 
+ #ifndef _WCTRANS_T
+ typedef	int	wctrans_t;
+@@ -43,7 +43,7 @@
+ #endif
+ 
+ #ifndef _WCTYPE_T
+-typedef	unsigned long	wctype_t;
++typedef	__uint32_t	wctype_t;
+ #define	_WCTYPE_T
+ #endif
+ 
+@@ -95,32 +95,8 @@
+ #endif /* __POSIX_VISIBLE >= 200809 */
+ __END_DECLS
+ 
+-#ifndef __cplusplus
+-#define	iswalnum(wc)		__istype((wc), _CTYPE_A|_CTYPE_D|_CTYPE_N)
+-#define	iswalpha(wc)		__istype((wc), _CTYPE_A)
+-#define	iswblank(wc)		__istype((wc), _CTYPE_B)
+-#define	iswcntrl(wc)		__istype((wc), _CTYPE_C)
+-#define	iswctype(wc, charclass)	__istype((wc), (charclass))
+-#define	iswdigit(wc)		__istype((wc), _CTYPE_D)
+-#define	iswgraph(wc)		__istype((wc), _CTYPE_G)
+-#define	iswlower(wc)		__istype((wc), _CTYPE_L)
+-#define	iswprint(wc)		__istype((wc), _CTYPE_R)
+-#define	iswpunct(wc)		__istype((wc), _CTYPE_P)
+-#define	iswspace(wc)		__istype((wc), _CTYPE_S)
+-#define	iswupper(wc)		__istype((wc), _CTYPE_U)
+-#define	iswxdigit(wc)		__istype((wc), _CTYPE_X)
+-#define	towlower(wc)		__tolower(wc)
+-#define	towupper(wc)		__toupper(wc)
+-
+-#if __BSD_VISIBLE
++#if __BSD_VISIBLE && !defined(__cplusplus)
+ #define	iswascii(wc)		(((wc) & ~0x7F) == 0)
+-#define	iswhexnumber(wc)	__istype((wc), _CTYPE_X) /* alias of iswxdigit */
+-#define	iswideogram(wc)		__istype((wc), _CTYPE_I)
+-#define	iswnumber(wc)		__istype((wc), _CTYPE_D|_CTYPE_N)
+-#define	iswphonogram(wc)	__istype((wc), _CTYPE_Q)
+-#define	iswrune(wc)		__istype((wc), 0xFFFFFF00L)
+-#define	iswspecial(wc)		__istype((wc), _CTYPE_T)
+-#endif /* __BSD_VISIBLE */
+-#endif /* __cplusplus */
++#endif
+ 
+ #endif		/* _WCTYPE_H_ */
+diff -uraN original/freebsd-sysroot/usr/include/x86/_types.h patched/freebsd-sysroot/usr/include/x86/_types.h
+--- original/freebsd-sysroot/usr/include/x86/_types.h	2026-10-04 05:44:17.857266774 +0000
++++ patched/freebsd-sysroot/usr/include/x86/_types.h	2026-11-29 03:21:08.950787496 +0000
+@@ -1274,6 +1274,7 @@
+ // 
+ // #endif /* !_SYS_TYPES_H_ */
+ // End provenance source
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ #pragma once
+ #include <machine/_limits.h>
+@@ -1306,22 +1307,66 @@
+ typedef __UINTPTR_TYPE__	__uintptr_t;
+ typedef __INTMAX_TYPE__	__intmax_t;
+ typedef __UINTMAX_TYPE__	__uintmax_t;
+-typedef __INT32_TYPE__	__clock_t;
++typedef unsigned long	__clock_t;
+ typedef __INT64_TYPE__	__critical_t;
+ typedef double	__double_t;
+ typedef float	__float_t;
+ typedef __INTPTR_TYPE__	__intfptr_t;
+ typedef __UINTPTR_TYPE__	__uintfptr_t;
+ typedef __PTRDIFF_TYPE__	__ptrdiff_t;
+-typedef __INT64_TYPE__	__register_t;
+-typedef __INT64_TYPE__	__segsz_t;
++typedef __INTPTR_TYPE__	__register_t;
++typedef __INTPTR_TYPE__	__segsz_t;
+ typedef __SIZE_TYPE__	__size_t;
+-typedef __INT64_TYPE__	__ssize_t;
+-typedef __INT64_TYPE__	__time_t;
+-typedef __UINT64_TYPE__	__u_register_t;
+-typedef __UINT64_TYPE__	__vm_offset_t;
++typedef long	__ssize_t;
++typedef long	__time_t;
++typedef __UINTPTR_TYPE__	__u_register_t;
++typedef __UINTPTR_TYPE__	__vm_offset_t;
+ typedef __UINT64_TYPE__	__vm_paddr_t;
+-typedef __UINT64_TYPE__	__vm_size_t;
++typedef __UINTPTR_TYPE__	__vm_size_t;
+ typedef int	___wchar_t;
+-#define __WCHAR_MIN 0
++#define __WCHAR_MIN (-__INT_MAX - 1)
+ #define __WCHAR_MAX __INT_MAX
++typedef __WINT_TYPE__	__wint_t;
++typedef __builtin_va_list	__va_list;
++typedef __builtin_va_list	__gnuc_va_list;
++
++#ifndef _U_INT_N_T_DEFINED
++#define _U_INT_N_T_DEFINED
++typedef __UINT8_TYPE__	u_int8_t;
++typedef __UINT16_TYPE__	u_int16_t;
++typedef __UINT32_TYPE__	u_int32_t;
++typedef __UINT64_TYPE__	u_int64_t;
++#endif
++
++typedef union {
++	char		__mbstate8[128];
++	long long	_mbstateL;
++} __darwin_mbstate_t;
++
++typedef __INTPTR_TYPE__	__darwin_intptr_t;
++typedef __PTRDIFF_TYPE__	__darwin_ptrdiff_t;
++typedef __SIZE_TYPE__	__darwin_size_t;
++typedef __builtin_va_list	__darwin_va_list;
++typedef int	__darwin_wchar_t;
++typedef int	__darwin_wint_t;
++typedef unsigned long	__darwin_clock_t;
++typedef int	__darwin_ct_rune_t;
++typedef unsigned int	__darwin_natural_t;
++typedef __darwin_wchar_t	__darwin_rune_t;
++typedef __uint32_t	__darwin_socklen_t;
++typedef long	__darwin_ssize_t;
++typedef long	__darwin_time_t;
++typedef __int64_t	__darwin_off_t;
++typedef __int32_t	__darwin_pid_t;
++typedef __uint32_t	__darwin_uid_t;
++typedef __uint32_t	__darwin_gid_t;
++typedef __uint64_t	__darwin_ino64_t;
++typedef __darwin_ino64_t	__darwin_ino_t;
++typedef __uint16_t	__darwin_mode_t;
++typedef __int32_t	__darwin_dev_t;
++typedef __int64_t	__darwin_blkcnt_t;
++typedef __int32_t	__darwin_blksize_t;
++typedef __int32_t	__darwin_suseconds_t;
++typedef __uint32_t	__darwin_useconds_t;
++typedef unsigned char	__darwin_uuid_t[16];
++typedef char	__darwin_uuid_string_t[37];
+diff -uraN original/freebsd-sysroot/usr/include/xlocale/_ctype.h patched/freebsd-sysroot/usr/include/xlocale/_ctype.h
+--- original/freebsd-sysroot/usr/include/xlocale/_ctype.h	2026-10-04 05:44:17.861266850 +0000
++++ patched/freebsd-sysroot/usr/include/xlocale/_ctype.h	2026-11-29 03:21:08.950787496 +0000
+@@ -27,6 +27,7 @@
+  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+  * SUCH DAMAGE.
+  */
++/* Patched for Collective Toolbox (under this file's existing license). */
+ 
+ 
+ #if	(defined(_XLOCALE_WCTYPES) && !defined(_XLOCALE_WCTYPE_H)) || \
+@@ -43,79 +44,12 @@
+ typedef struct	_xlocale *locale_t;
+ #endif
+ 
+-#ifndef _XLOCALE_RUN_FUNCTIONS_DEFINED
+-#define _XLOCALE_RUN_FUNCTIONS_DEFINED 1
+-unsigned long	 ___runetype_l(__ct_rune_t, locale_t) __pure;
+-__ct_rune_t	 ___tolower_l(__ct_rune_t, locale_t) __pure;
+-__ct_rune_t	 ___toupper_l(__ct_rune_t, locale_t) __pure;
+-_RuneLocale	*__runes_for_locale(locale_t, int*);
+-#endif
+-
+-#ifndef _XLOCALE_INLINE
+-#if defined(__GNUC__) && !defined(__GNUC_STDC_INLINE__)
+-/* GNU89 inline has nonstandard semantics. */
+-#define _XLOCALE_INLINE extern __inline
+-#else
+-/* Hack to work around people who define inline away */
+-#ifdef inline
+-#define _XLOCALE_INLINE static __inline
+-#else
+-/* Define with C++ / C99 compatible semantics */
+-#define _XLOCALE_INLINE inline
+-#endif
+-#endif
+-#endif /* _XLOCALE_INLINE */
+-
+ #ifdef _XLOCALE_WCTYPES
+-_XLOCALE_INLINE int
+-__maskrune_l(__ct_rune_t __c, unsigned long __f, locale_t __loc);
+-_XLOCALE_INLINE int
+-__istype_l(__ct_rune_t __c, unsigned long __f, locale_t __loc);
+-
+-_XLOCALE_INLINE int
+-__maskrune_l(__ct_rune_t __c, unsigned long __f, locale_t __loc)
+-{
+-	int __limit;
+-	_RuneLocale *runes = __runes_for_locale(__loc, &__limit);
+-	return ((__c < 0 || __c >= _CACHED_RUNES) ? ___runetype_l(__c, __loc) :
+-	        runes->__runetype[__c]) & __f;
+-}
+-
+-_XLOCALE_INLINE int
+-__istype_l(__ct_rune_t __c, unsigned long __f, locale_t __loc)
+-{
+-	return (!!__maskrune_l(__c, __f, __loc));
+-}
+-
+ #define XLOCALE_ISCTYPE(fname, cat) \
+-		_XLOCALE_INLINE int isw##fname##_l(int, locale_t);\
+-		_XLOCALE_INLINE int isw##fname##_l(int __c, locale_t __l)\
+-		{ return __istype_l(__c, cat, __l); }
++		int isw##fname##_l(wint_t, locale_t);
+ #else
+-_XLOCALE_INLINE int
+-__sbmaskrune_l(__ct_rune_t __c, unsigned long __f, locale_t __loc);
+-_XLOCALE_INLINE int
+-__sbistype_l(__ct_rune_t __c, unsigned long __f, locale_t __loc);
+-
+-_XLOCALE_INLINE int
+-__sbmaskrune_l(__ct_rune_t __c, unsigned long __f, locale_t __loc)
+-{
+-	int __limit;
+-	_RuneLocale *runes = __runes_for_locale(__loc, &__limit);
+-	return (__c < 0 || __c >= __limit) ? 0 :
+-	       runes->__runetype[__c] & __f;
+-}
+-
+-_XLOCALE_INLINE int
+-__sbistype_l(__ct_rune_t __c, unsigned long __f, locale_t __loc)
+-{
+-	return (!!__sbmaskrune_l(__c, __f, __loc));
+-}
+-
+ #define XLOCALE_ISCTYPE(__fname, __cat) \
+-		_XLOCALE_INLINE int is##__fname##_l(int, locale_t); \
+-		_XLOCALE_INLINE int is##__fname##_l(int __c, locale_t __l)\
+-		{ return __sbistype_l(__c, __cat, __l); }
++		int is##__fname##_l(int, locale_t);
+ #endif
+ 
+ XLOCALE_ISCTYPE(alnum, _CTYPE_A|_CTYPE_D|_CTYPE_N)
+@@ -139,36 +73,8 @@
+ #undef XLOCALE_ISCTYPE
+ 
+ #ifdef _XLOCALE_WCTYPES
+-_XLOCALE_INLINE int towlower_l(int, locale_t);
+-_XLOCALE_INLINE int __wcwidth_l(__ct_rune_t, locale_t);
+-_XLOCALE_INLINE int towupper_l(int, locale_t);
+-
+-_XLOCALE_INLINE int towlower_l(int __c, locale_t __l)
+-{
+-	int __limit;
+-	_RuneLocale *__runes = __runes_for_locale(__l, &__limit);
+-	return (__c < 0 || __c >= _CACHED_RUNES) ? ___tolower_l(__c, __l) :
+-	       __runes->__maplower[__c];
+-}
+-_XLOCALE_INLINE int towupper_l(int __c, locale_t __l)
+-{
+-	int __limit;
+-	_RuneLocale *__runes = __runes_for_locale(__l, &__limit);
+-	return (__c < 0 || __c >= _CACHED_RUNES) ? ___toupper_l(__c, __l) :
+-	       __runes->__mapupper[__c];
+-}
+-_XLOCALE_INLINE int
+-__wcwidth_l(__ct_rune_t _c, locale_t __l)
+-{
+-	unsigned int _x;
+-
+-	if (_c == 0)
+-		return (0);
+-	_x = (unsigned int)__maskrune_l(_c, _CTYPE_SWM|_CTYPE_R, __l);
+-	if ((_x & _CTYPE_SWM) != 0)
+-		return ((_x & _CTYPE_SWM) >> _CTYPE_SWS);
+-	return ((_x & _CTYPE_R) != 0 ? 1 : -1);
+-}
++wint_t towlower_l(wint_t, locale_t);
++wint_t towupper_l(wint_t, locale_t);
+ int iswctype_l(wint_t __wc, wctype_t __charclass, locale_t __l);
+ wctype_t wctype_l(const char *property, locale_t __l);
+ wint_t towctrans_l(wint_t __wc, wctrans_t desc, locale_t __l);
+@@ -176,27 +82,9 @@
+ wctrans_t wctrans_l(const char *__charclass, locale_t __l);
+ #undef _XLOCALE_WCTYPES
+ #else
+-_XLOCALE_INLINE int digittoint_l(int, locale_t);
+-_XLOCALE_INLINE int tolower_l(int, locale_t);
+-_XLOCALE_INLINE int toupper_l(int, locale_t);
+-
+-_XLOCALE_INLINE int digittoint_l(int __c, locale_t __l)
+-{ return __sbmaskrune_l((__c), 0xFF, __l); }
+-
+-_XLOCALE_INLINE int tolower_l(int __c, locale_t __l)
+-{
+-	int __limit;
+-	_RuneLocale *__runes = __runes_for_locale(__l, &__limit);
+-	return (__c < 0 || __c >= __limit) ? __c :
+-	       __runes->__maplower[__c];
+-}
+-_XLOCALE_INLINE int toupper_l(int __c, locale_t __l)
+-{
+-	int __limit;
+-	_RuneLocale *__runes = __runes_for_locale(__l, &__limit);
+-	return (__c < 0 || __c >= __limit) ? __c :
+-	       __runes->__mapupper[__c];
+-}
++int digittoint_l(int, locale_t);
++int tolower_l(int, locale_t);
++int toupper_l(int, locale_t);
+ #endif
+ #endif /* (defined(_XLOCALE_WCTYPES) && !defined(_XLOCALE_WCTYPE_H)) || \
+ 	(!defined(_XLOCALE_WCTYPES) && !defined(_XLOCALE_CTYPE_H)) */
+diff -uraN original/macos-minimal-sdk-cleaned/src/usr/include/TargetConditionals.h patched/macos-minimal-sdk-cleaned/src/usr/include/TargetConditionals.h
+--- original/macos-minimal-sdk-cleaned/src/usr/include/TargetConditionals.h	2026-11-28 23:26:05.647466175 +0000
++++ patched/macos-minimal-sdk-cleaned/src/usr/include/TargetConditionals.h	2026-11-29 03:21:08.962787723 +0000
+@@ -3,14 +3,15 @@
+ // This file is a replacement for TargetConditionals.h for which I can't find an
+ // open source version in an open source Apple library. (There is one in
+ // CarbonHeaders but it is outdated doesn't support ARM64).
++// Patched for Collective Toolbox (under this file's existing license).
+ 
+ #define TARGET_CPU_PPC          0
+ #define TARGET_CPU_PPC64        0
+ #define TARGET_CPU_68K          0
+-#define TARGET_CPU_X86          0
++#define TARGET_CPU_X86          defined(__i386__)
+ #define TARGET_CPU_X86_64       defined(__x86_64__)
+-#define TARGET_CPU_ARM          0
+-#define TARGET_CPU_ARM64        defined(__arm64__)
++#define TARGET_CPU_ARM          defined(__arm__)
++#define TARGET_CPU_ARM64        (defined(__arm64__) || defined(__aarch64__))
+ #define TARGET_CPU_MIPS         0
+ #define TARGET_CPU_SPARC        0
+ #define TARGET_CPU_ALPHA        0
+@@ -31,3 +32,13 @@
+ #define TARGET_OS_BRIDGE      0
+ #define TARGET_OS_SIMULATOR   0
+ #define TARGET_OS_DRIVERKIT   0
++
++#ifdef __LP64__
++#define TARGET_RT_64_BIT        1
++#else
++#define TARGET_RT_64_BIT        0
++#endif
++#define TARGET_RT_LITTLE_ENDIAN 1
++#define TARGET_RT_BIG_ENDIAN    0
++#define TARGET_RT_MAC_CFM       0
++#define TARGET_RT_MAC_MACHO     1

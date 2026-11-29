@@ -3,6 +3,7 @@ vendor.tar
 x11/tmp
 icecat-bin.tar.gz
 diff-tmp
+diff-macos-sdk-tmp
 v86_images
 v86_images.rsrc
 **/freebsd-sysroot/**/*.o
