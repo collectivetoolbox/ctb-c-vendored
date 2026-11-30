@@ -51,9 +51,12 @@ impl Clipboard {
         let (request_sender, rx_chan) = channel::channel();
         // Create channel to get data from the clipboard thread.
         let (clipboard_reply_sender, request_receiver) = mpsc::channel();
+        let (init_tx, init_rx) = mpsc::sync_channel(1);
 
         let name = String::from("smithay-clipboard");
-        let clipboard_thread = worker::spawn(name, connection, rx_chan, clipboard_reply_sender);
+        let clipboard_thread =
+            worker::spawn(name, connection, rx_chan, clipboard_reply_sender, init_tx);
+        let _ = init_rx.recv_timeout(std::time::Duration::from_secs(2));
 
         Self { request_receiver, request_sender, clipboard_thread }
     }

@@ -44,6 +44,7 @@ pub struct State {
     pub data_device_manager_state: Option<DataDeviceManagerState>,
     pub reply_tx: Sender<Result<String>>,
     pub exit: bool,
+    pub loading: bool,
 
     registry_state: RegistryState,
     seat_state: SeatState,
@@ -100,6 +101,7 @@ impl State {
             latest_seat: None,
             loop_handle,
             exit: false,
+            loading: false,
             seat_state,
             reply_tx,
             seats,
@@ -219,12 +221,14 @@ impl State {
                             MimeType::Utf8String => content,
                         };
 
+                        state.loading = false;
                         let _ = state.reply_tx.send(Ok(content));
                         break PostAction::Remove;
                     },
                     Ok(n) => content.extend_from_slice(&reader_buffer[..n]),
                     Err(err) if err.kind() == ErrorKind::WouldBlock => break PostAction::Continue,
                     Err(err) => {
+                        state.loading = false;
                         let _ = state.reply_tx.send(Err(err));
                         break PostAction::Remove;
                     },
@@ -525,6 +529,7 @@ impl Dispatch<WlKeyboard, ObjectId, State> for State {
             WlKeyboardEvent::Enter { serial, .. } => {
                 seat_state.latest_serial = serial;
                 seat_state.has_focus = true;
+                state.latest_seat = Some(data.clone());
             },
             WlKeyboardEvent::Leave { .. } => {
                 seat_state.latest_serial = 0;
