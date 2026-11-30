@@ -111,6 +111,34 @@ impl<'a> Parser<'a> {
     }
 
     pub fn parse(&mut self) -> Result<DisplayInfo, Error> {
+        if self.iter.chars.peek() == Some(&'/') {
+            let full: String = self.iter.take_while(|_| true)?.into_iter().collect();
+            if let Some((sock_base, rest)) = full.rsplit_once(':') {
+                let mut screen = 0u16;
+                let disp_str = if let Some((d, s)) = rest.split_once('.') {
+                    screen = s.parse::<u16>().map_err(|_| Error::InvalidDisplay)?;
+                    d
+                } else {
+                    rest
+                };
+                if let Ok(disp_num) = disp_str.parse::<u16>() {
+                    let candidate_with_disp = format!("{sock_base}:{disp_num}");
+                    let sock_path = if std::path::Path::new(&candidate_with_disp).exists() {
+                        candidate_with_disp
+                    } else {
+                        sock_base.to_string()
+                    };
+                    return Ok(DisplayInfo::new(
+                        sock_path,
+                        Protocol::UnixSocket,
+                        disp_num,
+                        screen,
+                    ));
+                }
+            }
+            return Ok(DisplayInfo::new(full, Protocol::UnixSocket, 0, 0));
+        }
+
         while self.state != State::Finished {
             match self.state {
                 State::Host => {
@@ -123,8 +151,24 @@ impl<'a> Parser<'a> {
                     // TODO: double colon (:) support
 
                     match (self.display.host.as_str(), self.iter.next()?) {
-                        ("unix", _) => self.state = State::Unix,
-                        (_, ':') => self.state = State::Display,
+                        ("unix", ':') => {
+                            if self.iter.chars.peek() == Some(&'/') {
+                                self.state = State::Unix;
+                            } else {
+                                self.display.host.clear();
+                                self.display.protocol = Protocol::UnixSocket;
+                                self.state = State::Display;
+                            }
+                        }
+                        ("unix", '/') => self.state = State::Protocol,
+                        ("", ':') => {
+                            self.display.protocol = Protocol::UnixSocket;
+                            self.state = State::Display;
+                        }
+                        (_, ':') => {
+                            self.display.protocol = Protocol::TcpSocket;
+                            self.state = State::Display;
+                        }
                         (_, '/') => self.state = State::Protocol,
                         _ => unreachable!(),
                     }
@@ -221,6 +265,23 @@ mod tests {
             DisplayInfo::new(String::from("13.37.13.37"), Protocol::TcpSocket, 69, 420)
         );
 
+        Ok(())
+    }
+
+    #[test]
+    fn test_unix_display_num_and_host_unix_and_localhost_tcp() -> Result<(), Error> {
+        assert_eq!(
+            parse::parse(Some("unix:0.0"))?,
+            DisplayInfo::new(String::new(), Protocol::UnixSocket, 0, 0)
+        );
+        assert_eq!(
+            parse::parse(Some("myhost/unix:1"))?,
+            DisplayInfo::new(String::from("myhost"), Protocol::UnixSocket, 1, 0)
+        );
+        assert_eq!(
+            parse::parse(Some("localhost:10.0"))?,
+            DisplayInfo::new(String::from("localhost"), Protocol::TcpSocket, 10, 0)
+        );
         Ok(())
     }
 }

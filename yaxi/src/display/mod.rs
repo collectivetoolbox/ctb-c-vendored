@@ -27,13 +27,11 @@ use request::*;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 use std::thread;
-
-use std::str::FromStr;
 
 // https://www.x.org/docs/XProtocol/proto.pdf
 
@@ -366,6 +364,13 @@ impl Clone for Display {
 
 impl Display {
     pub fn connect<'a>(stream: Stream) -> Result<Display, Error> {
+        Self::connect_with_info(stream, None)
+    }
+
+    pub(crate) fn connect_with_info(
+        stream: Stream,
+        info: Option<&parse::DisplayInfo>,
+    ) -> Result<Display, Error> {
         let errors: Arc<Mutex<Vec<Error>>> = Arc::new(Mutex::new(Vec::new()));
 
         let mut display = Display {
@@ -378,7 +383,7 @@ impl Display {
             atom_cache: Cache::new(),
         };
 
-        display.setup()?;
+        display.setup(info)?;
 
         Ok(display)
     }
@@ -783,8 +788,8 @@ impl Display {
         Ok(())
     }
 
-    fn setup<'a>(&mut self) -> Result<(), Error> {
-        let entry = auth::entry()?;
+    fn setup<'a>(&mut self, info: Option<&parse::DisplayInfo>) -> Result<(), Error> {
+        let entry = auth::entry_for_display(info)?;
 
         let request = SetupRequest::new(
             self.endian(),
@@ -1313,39 +1318,45 @@ impl EventListener {
     }
 }
 
-fn open_tcp<'a>(host: SocketAddr) -> Result<Display, Error> {
+fn open_tcp<'a>(host: SocketAddr, info: &parse::DisplayInfo) -> Result<Display, Error> {
     let tcp_stream = TcpStream::connect(host).map_err(|_| Error::Stream)?;
 
     tcp_stream
         .set_nonblocking(false)
         .map_err(|_| Error::Stream)?;
 
-    Display::connect(Stream::new(
-        Arc::new(Mutex::new(
-            tcp_stream.try_clone().map_err(|_| Error::Stream)?,
-        )),
-        Arc::new(Mutex::new(tcp_stream)),
-    ))
+    Display::connect_with_info(
+        Stream::new(
+            Arc::new(Mutex::new(
+                tcp_stream.try_clone().map_err(|_| Error::Stream)?,
+            )),
+            Arc::new(Mutex::new(tcp_stream)),
+        ),
+        Some(info),
+    )
 }
 
 #[cfg(unix)]
-fn open_unix<'a>(path: String) -> Result<Display, Error> {
+fn open_unix<'a>(path: String, info: &parse::DisplayInfo) -> Result<Display, Error> {
     let unix_stream = UnixStream::connect(path).map_err(|_| Error::Stream)?;
 
     unix_stream
         .set_nonblocking(false)
         .map_err(|_| Error::Stream)?;
 
-    Display::connect(Stream::new(
-        Arc::new(Mutex::new(
-            unix_stream.try_clone().map_err(|_| Error::Stream)?,
-        )),
-        Arc::new(Mutex::new(unix_stream)),
-    ))
+    Display::connect_with_info(
+        Stream::new(
+            Arc::new(Mutex::new(
+                unix_stream.try_clone().map_err(|_| Error::Stream)?,
+            )),
+            Arc::new(Mutex::new(unix_stream)),
+        ),
+        Some(info),
+    )
 }
 
 #[cfg(not(unix))]
-fn open_unix<'a>(_path: String) -> Result<Display, Error> {
+fn open_unix<'a>(_path: String, _info: &parse::DisplayInfo) -> Result<Display, Error> {
     Err(Error::Stream)
 }
 
@@ -1385,17 +1396,29 @@ fn open_unix<'a>(_path: String) -> Result<Display, Error> {
 /// ```
 pub fn open(display: Option<&str>) -> Result<Display, Error> {
     let info = parse::parse(display)?;
+    let tcp_port = X_TCP_PORT
+        .checked_add(info.display)
+        .ok_or(Error::InvalidDisplay)?;
 
-    match (info.protocol, info.host.is_empty()) {
-        (Protocol::TcpSocket, true) => open_tcp(SocketAddr::from((
-            [127, 0, 0, 1],
-            X_TCP_PORT + info.display,
-        ))),
-        (Protocol::UnixSocket, true) => open_unix(format!("/tmp/.X11-unix/X{}", info.display)),
-        (Protocol::TcpSocket, false) => open_tcp(SocketAddr::from((
-            IpAddr::from_str(&info.host).map_err(|_| Error::InvalidDisplay)?,
-            X_TCP_PORT + info.display,
-        ))),
-        (Protocol::UnixSocket, false) => open_unix(info.host),
+    match (info.protocol.clone(), info.host.is_empty()) {
+        (Protocol::TcpSocket, true) => {
+            open_tcp(SocketAddr::from(([127, 0, 0, 1], tcp_port)), &info)
+        }
+        (Protocol::UnixSocket, _) => {
+            let sock_path = if info.host.starts_with('/') {
+                info.host.clone()
+            } else {
+                format!("/tmp/.X11-unix/X{}", info.display)
+            };
+            open_unix(sock_path, &info)
+        }
+        (Protocol::TcpSocket, false) => {
+            let addr = (info.host.as_str(), tcp_port)
+                .to_socket_addrs()
+                .map_err(|_| Error::InvalidDisplay)?
+                .next()
+                .ok_or(Error::InvalidDisplay)?;
+            open_tcp(addr, &info)
+        }
     }
 }
