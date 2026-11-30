@@ -30,6 +30,7 @@ impl Response {
     pub const FOCUS_IN: u8 = 9;
     pub const FOCUS_OUT: u8 = 10;
     pub const KEYMAP_NOTIFY: u8 = 11;
+    pub const EXPOSE: u8 = 12;
     pub const CREATE_NOTIFY: u8 = 16;
     pub const DESTROY_NOTIFY: u8 = 17;
     pub const UNMAP_NOTIFY: u8 = 18;
@@ -852,6 +853,14 @@ pub enum Event {
         mode: FocusMode,
         window: u32,
     },
+    Expose {
+        window: u32,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        count: u16,
+    },
     CreateNotify {
         parent: u32,
         window: u32,
@@ -1021,6 +1030,7 @@ impl Event {
             Event::EnterNotify { .. } => Response::ENTER_NOTIFY,
             Event::FocusIn { .. } => Response::FOCUS_IN,
             Event::FocusOut { .. } => Response::FOCUS_OUT,
+            Event::Expose { .. } => Response::EXPOSE,
             Event::CreateNotify { .. } => Response::CREATE_NOTIFY,
             Event::DestroyNotify { .. } => Response::DESTROY_NOTIFY,
             Event::UnmapNotify { .. } => Response::UNMAP_NOTIFY,

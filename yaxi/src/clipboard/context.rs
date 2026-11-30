@@ -81,6 +81,7 @@ impl Context {
         selection: Atom,
         target: Atom,
     ) -> Result<(), Error> {
+        let _ = self.delete_property(self.handle.marker());
         self.handle
             .window()
             .convert_selection(selection, target, self.handle.marker())?;

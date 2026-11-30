@@ -792,6 +792,8 @@ impl Window {
 
         self.replies.poll_error()?;
 
+        self.sequence.skip();
+
         let request = PutImage {
             opcode: Opcode::PUT_IMAGE,
             format: format as u8,
@@ -826,6 +828,8 @@ impl Window {
         )?;
 
         self.replies.poll_error()?;
+
+        self.sequence.skip();
 
         self.stream.send_encode(FreeGC {
             opcode: Opcode::FREE_GC,

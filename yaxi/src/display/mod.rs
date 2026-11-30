@@ -1087,6 +1087,18 @@ impl EventListener {
 
                 Ok(())
             }
+            Response::EXPOSE => {
+                let event: Expose = self.stream.recv_decode()?;
+
+                self.events.push(Event::Expose {
+                    window: event.window,
+                    x: event.x,
+                    y: event.y,
+                    width: event.width,
+                    height: event.height,
+                    count: event.count,
+                })
+            }
             Response::CREATE_NOTIFY => {
                 let event: CreateNotify = self.stream.recv_decode()?;
 
@@ -1282,7 +1294,13 @@ impl EventListener {
                     count: event.count,
                 })
             }
-            _ => Ok(()),
+            _ => {
+                // Every core X11 wire event is 32 bytes (4-byte GenericEvent header + 28-byte payload);
+                // drain the 28-byte body so unhandled events (e.g. LeaveNotify, NoExpose, VisibilityNotify)
+                // never desynchronize the stream.
+                let _unused: [u8; 28] = self.stream.recv_decode()?;
+                Ok(())
+            }
         }
     }
 

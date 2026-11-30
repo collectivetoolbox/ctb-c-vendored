@@ -576,8 +576,8 @@ impl EventHandler {
         );
         let window = state.context.window_from_id(owner)?;
 
-        let success: bool;
-        if target == state.atoms.protocol.targets {
+        let notify_property = if target == state.atoms.protocol.targets {
+            let actual_property = if property.is_null() { target } else { property };
             let targets = state.cache.get_targets(selection)?;
             let mut data = Vec::with_capacity(targets.len() * 4);
             for target in targets {
@@ -585,37 +585,31 @@ impl EventHandler {
             }
 
             window.change_property(
-                property,
+                actual_property,
                 state.atoms.protocol.atom,
                 PropFormat::Format32,
                 PropMode::Replace,
                 &data,
             )?;
 
-            success = true;
+            actual_property
         } else if let Some(data) = state.cache.get(selection, target)? {
             Self::send_data(
                 state,
                 data,
                 window.clone(),
                 property,
-                selection,
-                target,
-                time,
-            )?;
-
-            success = true;
+            )?
         } else {
-            success = false;
-        }
+            Atom::default()
+        };
 
-        let property = if success { property } else { Atom::default() };
         let notify = Event::SelectionNotify {
             time,
             requestor: owner,
             selection,
             target,
-            property,
+            property: notify_property,
         };
         window.send_event(notify, vec![], false)?;
 
@@ -646,14 +640,11 @@ impl EventHandler {
         data: ClipboardData,
         requestor: Window,
         property: Atom,
-        selection: Atom,
-        target: Atom,
-        time: u32,
-    ) -> Result<(), Error> {
+    ) -> Result<Atom, Error> {
         let bytes = data.bytes();
 
         // if property is null, use target
-        let actual_property = if property.is_null() { target } else { property };
+        let actual_property = if property.is_null() { data.format } else { property };
 
         if bytes.len() > MAX_REGULAR_SIZE {
             // INCR transfer
@@ -697,18 +688,7 @@ impl EventHandler {
             )?;
         }
 
-        let notify = Event::SelectionNotify {
-            time,
-            requestor: requestor.id(),
-            selection,
-            target,
-            property: actual_property,
-        };
-
-        // send completion notification
-        state.context.send_event(notify, vec![], false)?;
-
-        Ok(())
+        Ok(actual_property)
     }
 }
 

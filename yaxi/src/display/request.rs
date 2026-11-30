@@ -199,6 +199,18 @@ pub struct ConfigNotify {
 
 #[repr(packed, C)]
 #[derive(Debug)]
+pub struct Expose {
+    pub window: u32,
+    pub x: u16,
+    pub y: u16,
+    pub width: u16,
+    pub height: u16,
+    pub count: u16,
+    pub pad0: [u8; 14],
+}
+
+#[repr(packed, C)]
+#[derive(Debug)]
 pub struct CreateNotify {
     pub event: u32,
     pub window: u32,
