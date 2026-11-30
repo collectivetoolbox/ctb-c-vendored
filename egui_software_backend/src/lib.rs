@@ -101,13 +101,14 @@ pub mod stats;
 #[cfg(feature = "test_render")]
 pub mod test_render;
 
+pub mod app_config;
+pub use app_config::{App, SoftwareBackend, SoftwareBackendAppConfiguration};
+
 #[cfg(feature = "winit")]
 mod winit;
 
 #[cfg(feature = "winit")]
-pub use winit::{
-    App, SoftwareBackend, SoftwareBackendAppConfiguration, run_app_with_software_backend,
-};
+pub use winit::run_app_with_software_backend;
 
 #[inline(always)]
 #[allow(dead_code)]
