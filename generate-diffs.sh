@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 packages=(
+  "capacity_builder"
   "DefinitelyTyped-partial"
+  "deno_semver"
   "egui"
   "egui_software_backend"
   "egui-winit"
