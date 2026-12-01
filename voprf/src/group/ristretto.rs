@@ -91,8 +91,12 @@ impl Group for Ristretto255 {
     }
 
     fn random_scalar<R: RngCore + CryptoRng>(rng: &mut R) -> Self::Scalar {
+        use zeroize::Zeroize;
         loop {
-            let scalar = Scalar::random(rng);
+            let mut scalar_bytes = [0u8; 64];
+            rng.fill_bytes(&mut scalar_bytes);
+            let scalar = Scalar::from_bytes_mod_order_wide(&scalar_bytes);
+            scalar_bytes.zeroize();
 
             if scalar != Scalar::ZERO {
                 break scalar;
