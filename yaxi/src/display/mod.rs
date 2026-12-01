@@ -1,3 +1,243 @@
+// SPDX-License-Identifier: (MIT OR Apache-2.0) AND X11 AND LicenseRef-X11-SupportingDoc
+
+/*
+
+This file is from yaxi (https://github.com/proxin187/Yaxi), with patches from Collective Toolbox and ported from libxdmcp, libxau, and libxcb.
+
+# From libxdmcp:
+
+AUTHORS:
+```
+Keith Packard, MIT X Consortium
+
+Significant contributions by David Rosenthal of Sun who examined the protocol
+for security issues.
+
+GNU/Hurd support, Marcus Brinkmann
+
+Our apologies if we have inadvertently overlooked anyone.
+```
+
+COPYING:
+```
+Copyright 1989, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall not be
+used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from The Open Group.
+
+Author:  Keith Packard, MIT X Consortium
+```
+
+From Wrap.c:
+
+```
+/*
+Copyright 1989, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall not be
+used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from The Open Group.
+ * *
+ * Author:  Keith Packard, MIT X Consortium
+ */
+```
+
+Also ported from Wrap.h.
+
+# From libxau:
+
+AUTHORS:
+```
+Keith Packard, X Consortium
+
+Some bug fixes, but not clear from where.
+```
+
+COPYING:
+```
+Copyright 1988, 1993, 1994, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall not be
+used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from The Open Group.
+```
+
+From AuRead.c:
+
+```
+/*
+
+Copyright 1988, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall not be
+used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from The Open Group.
+
+*/
+```
+
+From AuGetBest.c:
+
+```
+/*
+
+Copyright 1988, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall not be
+used in advertising or otherwise to promote the sale, use or other dealings
+in this Software without prior written authorization from The Open Group.
+
+*/
+```
+
+# From libxcb:
+
+COPYING:
+
+```
+Copyright (C) 2001-2006 Bart Massey, Jamey Sharp, and Josh Triplett.
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall
+be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the names of the authors
+or their institutions shall not be used in advertising or
+otherwise to promote the sale, use or other dealings in this
+Software without prior written authorization from the
+authors.
+```
+
+From xcb_auth.c:
+
+```
+/* Copyright (C) 2001-2004 Bart Massey and Jamey Sharp.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Except as contained in this notice, the names of the authors or their
+ * institutions shall not be used in advertising or otherwise to promote the
+ * sale, use or other dealings in this Software without prior written
+ * authorization from the authors.
+ */
+```
+*/
+
 //! Basic Display functionality for x11
 //!
 //!
@@ -364,12 +604,20 @@ impl Clone for Display {
 
 impl Display {
     pub fn connect<'a>(stream: Stream) -> Result<Display, Error> {
-        Self::connect_with_info(stream, None)
+        Self::connect_with_auth(stream, auth::AuthInfo::empty())
     }
 
-    pub(crate) fn connect_with_info(
+    pub(crate) fn connect_with_auth_context(
         stream: Stream,
-        info: Option<&parse::DisplayInfo>,
+        ctx: Option<auth::AuthContext>,
+    ) -> Result<Display, Error> {
+        let auth_info = auth::auth_info_for_connection(ctx);
+        Self::connect_with_auth(stream, auth_info)
+    }
+
+    pub(crate) fn connect_with_auth(
+        stream: Stream,
+        auth_info: auth::AuthInfo,
     ) -> Result<Display, Error> {
         let errors: Arc<Mutex<Vec<Error>>> = Arc::new(Mutex::new(Vec::new()));
 
@@ -383,7 +631,7 @@ impl Display {
             atom_cache: Cache::new(),
         };
 
-        display.setup(info)?;
+        display.setup(auth_info)?;
 
         Ok(display)
     }
@@ -788,9 +1036,7 @@ impl Display {
         Ok(())
     }
 
-    fn setup<'a>(&mut self, info: Option<&parse::DisplayInfo>) -> Result<(), Error> {
-        let entry = auth::entry_for_display(info)?;
-
+    fn setup(&mut self, entry: auth::AuthInfo) -> Result<(), Error> {
         let request = SetupRequest::new(
             self.endian(),
             X_PROTOCOL,
@@ -1318,21 +1564,27 @@ impl EventListener {
     }
 }
 
-fn open_tcp<'a>(host: SocketAddr, info: &parse::DisplayInfo) -> Result<Display, Error> {
-    let tcp_stream = TcpStream::connect(host).map_err(|_| Error::Stream)?;
+fn open_tcp(addrs: &[SocketAddr], info: &parse::DisplayInfo) -> Result<Display, Error> {
+    let tcp_stream = TcpStream::connect(addrs).map_err(|_| Error::Stream)?;
 
     tcp_stream
         .set_nonblocking(false)
         .map_err(|_| Error::Stream)?;
 
-    Display::connect_with_info(
+    let ctx = auth::AuthContext {
+        display: info.display,
+        peer: tcp_stream.peer_addr().ok().map(auth::SockName::Inet),
+        local: tcp_stream.local_addr().ok().map(auth::SockName::Inet),
+    };
+
+    Display::connect_with_auth_context(
         Stream::new(
             Arc::new(Mutex::new(
                 tcp_stream.try_clone().map_err(|_| Error::Stream)?,
             )),
             Arc::new(Mutex::new(tcp_stream)),
         ),
-        Some(info),
+        Some(ctx),
     )
 }
 
@@ -1344,14 +1596,20 @@ fn open_unix<'a>(path: String, info: &parse::DisplayInfo) -> Result<Display, Err
         .set_nonblocking(false)
         .map_err(|_| Error::Stream)?;
 
-    Display::connect_with_info(
+    let ctx = auth::AuthContext {
+        display: info.display,
+        peer: Some(auth::SockName::Unix),
+        local: Some(auth::SockName::Unix),
+    };
+
+    Display::connect_with_auth_context(
         Stream::new(
             Arc::new(Mutex::new(
                 unix_stream.try_clone().map_err(|_| Error::Stream)?,
             )),
             Arc::new(Mutex::new(unix_stream)),
         ),
-        Some(info),
+        Some(ctx),
     )
 }
 
@@ -1402,7 +1660,7 @@ pub fn open(display: Option<&str>) -> Result<Display, Error> {
 
     match (info.protocol.clone(), info.host.is_empty()) {
         (Protocol::TcpSocket, true) => {
-            open_tcp(SocketAddr::from(([127, 0, 0, 1], tcp_port)), &info)
+            open_tcp(&[SocketAddr::from(([127, 0, 0, 1], tcp_port))], &info)
         }
         (Protocol::UnixSocket, _) => {
             let sock_path = if info.host.starts_with('/') {
@@ -1413,12 +1671,141 @@ pub fn open(display: Option<&str>) -> Result<Display, Error> {
             open_unix(sock_path, &info)
         }
         (Protocol::TcpSocket, false) => {
-            let addr = (info.host.as_str(), tcp_port)
+            let addrs: Vec<SocketAddr> = (info.host.as_str(), tcp_port)
                 .to_socket_addrs()
                 .map_err(|_| Error::InvalidDisplay)?
-                .next()
-                .ok_or(Error::InvalidDisplay)?;
-            open_tcp(addr, &info)
+                .collect();
+            if addrs.is_empty() {
+                return Err(Error::InvalidDisplay);
+            }
+            open_tcp(&addrs, &info)
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use des::cipher::{Block, BlockCipherDecrypt, Key, KeyInit};
+    use des::Des;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn setup_handshake_over_socketpair_sends_valid_xdm_authorization_1() {
+        let rho = *b"SrvRho8B";
+        let wrapper = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77];
+        let mut xauth_blob = Vec::new();
+        // Put MIT-MAGIC-COOKIE-1 first and XDM-AUTHORIZATION-1 second to verify
+        // upstream protocol priority over wire handshake as well.
+        for (name, data) in [
+            (auth::MIT_MAGIC_COOKIE_1, &b"0123456789abcdef"[..]),
+            (
+                auth::XDM_AUTHORIZATION_1,
+                &[rho.as_slice(), wrapper.as_slice()].concat()[..],
+            ),
+        ] {
+            xauth_blob.extend_from_slice(&auth::FAMILY_LOCAL.to_be_bytes());
+            for field in [&b"testhost"[..], &b"7"[..], name, data] {
+                xauth_blob.extend_from_slice(&(field.len() as u16).to_be_bytes());
+                xauth_blob.extend_from_slice(field);
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "yaxi-handshake-xdm-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let xauth_path = dir.join("Xauthority");
+        std::fs::write(&xauth_path, &xauth_blob).unwrap();
+
+        let (client_sock, mut server_sock) = UnixStream::pair().unwrap();
+
+        let server_handle = thread::spawn(move || {
+            // Read 12-byte SetupRequest header
+            let mut hdr = [0u8; 12];
+            server_sock.read_exact(&mut hdr).unwrap();
+            let name_len = u16::from_ne_bytes([hdr[6], hdr[7]]) as usize;
+            let data_len = u16::from_ne_bytes([hdr[8], hdr[9]]) as usize;
+            assert_eq!(name_len, auth::XDM_AUTHORIZATION_1.len());
+            assert_eq!(data_len, 24);
+
+            let mut name_buf = vec![0u8; name_len + request::pad(name_len)];
+            server_sock.read_exact(&mut name_buf).unwrap();
+            assert_eq!(&name_buf[..name_len], auth::XDM_AUTHORIZATION_1);
+
+            let mut data_buf = vec![0u8; data_len + request::pad(data_len)];
+            server_sock.read_exact(&mut data_buf).unwrap();
+
+            // Decrypt 24-byte DES-CBC token with server key
+            let expand = auth::wrapper_to_odd_parity(&wrapper);
+            let cipher = Des::new(&Key::<Des>::from(expand));
+            let mut plain = [0u8; 24];
+            for j in (0..24).step_by(8) {
+                let mut blk = Block::<Des>::try_from(&data_buf[j..j + 8]).unwrap();
+                cipher.decrypt_block(&mut blk);
+                for i in 0..8 {
+                    plain[j + i] = if j == 0 {
+                        blk[i]
+                    } else {
+                        blk[i] ^ data_buf[j - 8 + i]
+                    };
+                }
+            }
+
+            assert_eq!(&plain[0..8], &rho);
+            assert_eq!(&plain[12..14], &(std::process::id() as u16).to_be_bytes());
+            let client_ts = u32::from_be_bytes(plain[14..18].try_into().unwrap());
+            let now_ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs() as u32;
+            assert!(now_ts.abs_diff(client_ts) <= 10);
+            assert_eq!(&plain[18..24], &[0u8; 6]);
+
+            // Send minimal SetupResponse (status = 1) + SuccessResponse (0 roots, 0 formats, 0 vendor)
+            let setup_resp = SetupResponse {
+                status: 1,
+                padding: 0,
+                major_version: 11,
+                minor_version: 0,
+                length: 8,
+            };
+            let success_resp = SuccessResponse {
+                release_number: 1,
+                resource_id_base: 0x0020_0000,
+                resource_id_mask: 0x001f_ffff,
+                maximum_request_len: 65535,
+                bitmap_format_scanline_unit: 32,
+                bitmap_format_scanline_pad: 32,
+                min_keycode: 8,
+                max_keycode: 255,
+                ..SuccessResponse::default()
+            };
+            server_sock.write_all(request::encode(&setup_resp)).unwrap();
+            server_sock
+                .write_all(request::encode(&success_resp))
+                .unwrap();
+        });
+
+        let auth_info = auth::auth_info_from_path_with_hostname(
+            &xauth_path,
+            auth::AuthContext {
+                display: 7,
+                peer: Some(auth::SockName::Unix),
+                local: Some(auth::SockName::Unix),
+            },
+            || Some(b"testhost".to_vec()),
+        );
+        let stream = Stream::new(
+            Arc::new(Mutex::new(client_sock.try_clone().unwrap())),
+            Arc::new(Mutex::new(client_sock)),
+        );
+        let display = Display::connect_with_auth(stream, auth_info).unwrap();
+        assert_eq!(display.xid_mask(), 0x001f_ffff);
+
+        server_handle.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -33,7 +33,7 @@ categories = [
     "os",
     "graphics",
 ]
-license = "MIT OR Apache-2.0"
+license = "(MIT OR Apache-2.0) AND X11"
 repository = "https://github.com/proxin187/yaxi"
 
 [package.metadata.docs.rs]
@@ -51,9 +51,16 @@ path = "src/lib.rs"
 name = "test_clipboard"
 path = "tests/test_clipboard.rs"
 
+[dependencies.des]
+version = "0.9"
+features = ["zeroize"]
+
 [dependencies.log]
 version = "0.4"
 optional = true
+
+[dependencies.zeroize]
+version = "1.8"
 
 [dev-dependencies.env_logger]
 version = "0.11"
