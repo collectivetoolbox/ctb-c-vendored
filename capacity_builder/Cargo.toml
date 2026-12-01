@@ -47,10 +47,6 @@ version = "0.3.0"
 version = "0.2"
 optional = true
 
-[dependencies.hipstr]
-version = "0.6"
-optional = true
-
 [dependencies.itoa]
 version = "1.0.14"
 
@@ -59,4 +55,3 @@ version = "0.1.17"
 
 [features]
 ecow = ["dep:ecow"]
-hipstr = ["dep:hipstr"]

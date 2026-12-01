@@ -72,12 +72,6 @@ mod small_string_types {
       .len()
   }
 
-  #[cfg(feature = "hipstr")]
-  #[divan::bench(sample_count = 1000)]
-  fn hipstr() -> usize {
-    StringBuilder::<hipstr::HipStr>::build(build).unwrap().len()
-  }
-
   fn build<TString: StringType>(builder: &mut StringBuilder<'_, TString>) {
     for _ in 0..12 {
       builder.append('a');

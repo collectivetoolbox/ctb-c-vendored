@@ -78,13 +78,3 @@ version = "1.0.0"
 [dev-dependencies.serde_json]
 version = "1.0.67"
 features = ["preserve_order"]
-
-[target."cfg(any(unix, windows))".dependencies.capacity_builder]
-version = "0.5.0"
-features = [
-    "ecow",
-    "hipstr",
-]
-
-[target."cfg(any(unix, windows))".dependencies.hipstr]
-version = "0.6"
