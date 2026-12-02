@@ -1,6 +1,6 @@
 diff -uraN original-capacity_builder/benches/bench.rs ./capacity_builder/benches/bench.rs
---- original-capacity_builder/benches/bench.rs	2026-12-01 06:33:44.301511481 +0000
-+++ ./capacity_builder/benches/bench.rs	2026-12-01 06:33:44.305511549 +0000
+--- original-capacity_builder/benches/bench.rs	2026-12-02 01:05:24.311087229 +0000
++++ ./capacity_builder/benches/bench.rs	2026-12-02 01:05:24.315087427 +0000
 @@ -72,12 +72,6 @@
        .len()
    }
@@ -15,8 +15,8 @@ diff -uraN original-capacity_builder/benches/bench.rs ./capacity_builder/benches
      for _ in 0..12 {
        builder.append('a');
 diff -uraN original-capacity_builder/Cargo.toml ./capacity_builder/Cargo.toml
---- original-capacity_builder/Cargo.toml	2026-12-01 06:33:44.297511411 +0000
-+++ ./capacity_builder/Cargo.toml	2026-12-01 06:33:44.305511549 +0000
+--- original-capacity_builder/Cargo.toml	2026-12-02 01:05:24.311087229 +0000
++++ ./capacity_builder/Cargo.toml	2026-12-02 01:05:24.315087427 +0000
 @@ -47,10 +47,6 @@
  version = "0.2"
  optional = true
@@ -34,7 +34,7 @@ diff -uraN original-capacity_builder/Cargo.toml ./capacity_builder/Cargo.toml
  ecow = ["dep:ecow"]
 -hipstr = ["dep:hipstr"]
 diff -uraN original-capacity_builder/src/hipstr.rs ./capacity_builder/src/hipstr.rs
---- original-capacity_builder/src/hipstr.rs	2026-12-01 06:33:44.301511481 +0000
+--- original-capacity_builder/src/hipstr.rs	2026-12-02 01:05:24.311087229 +0000
 +++ ./capacity_builder/src/hipstr.rs	1970-01-01 00:00:00.000000000 +0000
 @@ -1,67 +0,0 @@
 -use hipstr::HipStr;
@@ -105,8 +105,8 @@ diff -uraN original-capacity_builder/src/hipstr.rs ./capacity_builder/src/hipstr
 -  }
 -}
 diff -uraN original-capacity_builder/src/lib.rs ./capacity_builder/src/lib.rs
---- original-capacity_builder/src/lib.rs	2026-12-01 06:33:44.301511481 +0000
-+++ ./capacity_builder/src/lib.rs	2026-12-01 06:33:44.305511549 +0000
+--- original-capacity_builder/src/lib.rs	2026-12-02 01:05:24.311087229 +0000
++++ ./capacity_builder/src/lib.rs	2026-12-02 01:05:24.315087427 +0000
 @@ -4,8 +4,6 @@
  
  #[cfg(feature = "ecow")]
@@ -117,8 +117,8 @@ diff -uraN original-capacity_builder/src/lib.rs ./capacity_builder/src/lib.rs
  pub use capacity_builder_macros::CapacityDisplay;
  
 diff -uraN original-capacity_builder/tests/integration_tests.rs ./capacity_builder/tests/integration_tests.rs
---- original-capacity_builder/tests/integration_tests.rs	2026-12-01 06:33:44.301511481 +0000
-+++ ./capacity_builder/tests/integration_tests.rs	2026-12-01 06:33:44.305511549 +0000
+--- original-capacity_builder/tests/integration_tests.rs	2026-12-02 01:05:24.311087229 +0000
++++ ./capacity_builder/tests/integration_tests.rs	2026-12-02 01:05:24.315087427 +0000
 @@ -197,13 +197,3 @@
    let text: ecow::EcoString = capacity_builder::appendable_to_string(&MyStruct);
    assert_eq!(text, "Hello there!");
@@ -133,9 +133,221 @@ diff -uraN original-capacity_builder/tests/integration_tests.rs ./capacity_build
 -    capacity_builder::appendable_to_string(&MyStruct);
 -  assert_eq!(text, "Hello there!");
 -}
+diff -uraN original-ctrlc/Cargo.toml ./ctrlc/Cargo.toml
+--- original-ctrlc/Cargo.toml	2026-12-02 01:05:24.399091590 +0000
++++ ./ctrlc/Cargo.toml	2026-12-02 01:05:24.403091788 +0000
+@@ -69,7 +69,10 @@
+ [dev-dependencies.signal-hook]
+ version = "0.3"
+ 
+-[target.'cfg(target_vendor = "apple")'.dependencies.dispatch2]
++# Patched for Collective Toolbox (under MIT OR Apache-2.0):
++# PowerPC Mac OS X uses direct dispatch_semaphore_* FFI against our legacy Darwin shim
++# instead of pulling in `dispatch2` -> `block2` -> `objc2` (ObjC 2.0).
++[target.'cfg(all(target_vendor = "apple", not(target_arch = "powerpc")))'.dependencies.dispatch2]
+ version = "0.3"
+ 
+ [target."cfg(unix)".dependencies.nix]
+diff -uraN original-ctrlc/.gitignore ./ctrlc/.gitignore
+--- original-ctrlc/.gitignore	2026-12-02 01:05:24.399091590 +0000
++++ ./ctrlc/.gitignore	1970-01-01 00:00:00.000000000 +0000
+@@ -1,2 +0,0 @@
+-target
+-Cargo.lock
+diff -uraN original-ctrlc/src/platform/unix/mod.rs ./ctrlc/src/platform/unix/mod.rs
+--- original-ctrlc/src/platform/unix/mod.rs	2026-12-02 01:05:24.399091590 +0000
++++ ./ctrlc/src/platform/unix/mod.rs	2026-12-02 01:05:24.403091788 +0000
+@@ -30,7 +30,7 @@
+     }
+ }
+ 
+-#[cfg(target_vendor = "apple")]
++#[cfg(all(target_vendor = "apple", not(target_arch = "powerpc")))]
+ mod implementation {
+     use dispatch2::{DispatchRetained, DispatchSemaphore, DispatchTime};
+ 
+@@ -51,6 +51,42 @@
+     }
+ }
+ 
++#[cfg(all(target_vendor = "apple", target_arch = "powerpc"))]
++mod implementation {
++    use core::ffi::c_void;
++    use core::ptr;
++    use core::sync::atomic::{AtomicPtr, Ordering};
++
++    const DISPATCH_TIME_FOREVER: u64 = u64::MAX;
++
++    unsafe extern "C" {
++        fn dispatch_semaphore_create(value: nix::libc::c_long) -> *mut c_void;
++        fn dispatch_semaphore_signal(dsema: *mut c_void) -> nix::libc::c_long;
++        fn dispatch_semaphore_wait(dsema: *mut c_void, timeout: u64) -> nix::libc::c_long;
++    }
++
++    static SEMAPHORE: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
++
++    pub unsafe fn sem_init() {
++        let sema = unsafe { dispatch_semaphore_create(0) };
++        assert!(!sema.is_null(), "dispatch_semaphore_create(0) returned null");
++        SEMAPHORE.store(sema, Ordering::Release);
++    }
++
++    pub unsafe fn sem_post() {
++        let sema = SEMAPHORE.load(Ordering::Acquire);
++        if !sema.is_null() {
++            let _ = unsafe { dispatch_semaphore_signal(sema) };
++        }
++    }
++
++    pub unsafe fn sem_wait_forever() {
++        let sema = SEMAPHORE.load(Ordering::Acquire);
++        assert!(!sema.is_null(), "ctrlc semaphore not initialized");
++        let _ = unsafe { dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER) };
++    }
++}
++
+ /// Platform specific error type
+ pub type Error = nix::Error;
+ 
+diff -uraN original-datasketches/src/hash/murmurhash.rs ./datasketches/src/hash/murmurhash.rs
+--- original-datasketches/src/hash/murmurhash.rs	2026-12-02 01:05:24.575100311 +0000
++++ ./datasketches/src/hash/murmurhash.rs	2026-12-02 01:05:24.579100509 +0000
+@@ -164,6 +164,56 @@
+             self.buf_len = len;
+         }
+     }
++
++    #[inline]
++    fn write_u16(&mut self, i: u16) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u32(&mut self, i: u32) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u64(&mut self, i: u64) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u128(&mut self, i: u128) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_usize(&mut self, i: usize) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i16(&mut self, i: i16) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i32(&mut self, i: i32) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i64(&mut self, i: i64) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i128(&mut self, i: i128) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_isize(&mut self, i: isize) {
++        self.write(&i.to_le_bytes());
++    }
+ }
+ 
+ /// Finalization mix: force all bits of a hash block to avalanche.
+diff -uraN original-datasketches/src/hash/xxhash.rs ./datasketches/src/hash/xxhash.rs
+--- original-datasketches/src/hash/xxhash.rs	2026-12-02 01:05:24.575100311 +0000
++++ ./datasketches/src/hash/xxhash.rs	2026-12-02 01:05:24.579100509 +0000
+@@ -165,6 +165,56 @@
+             self.buffer_len = remainder.len();
+         }
+     }
++
++    #[inline]
++    fn write_u16(&mut self, i: u16) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u32(&mut self, i: u32) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u64(&mut self, i: u64) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_u128(&mut self, i: u128) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_usize(&mut self, i: usize) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i16(&mut self, i: i16) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i32(&mut self, i: i32) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i64(&mut self, i: i64) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_i128(&mut self, i: i128) {
++        self.write(&i.to_le_bytes());
++    }
++
++    #[inline]
++    fn write_isize(&mut self, i: isize) {
++        self.write(&i.to_le_bytes());
++    }
+ }
+ 
+ #[inline]
+diff -uraN original-datasketches/src/lib.rs ./datasketches/src/lib.rs
+--- original-datasketches/src/lib.rs	2026-12-02 01:05:24.575100311 +0000
++++ ./datasketches/src/lib.rs	2026-12-02 01:05:24.579100509 +0000
+@@ -26,9 +26,9 @@
+ #![cfg_attr(docsrs, feature(doc_cfg))]
+ #![deny(missing_docs)]
+ 
+-// See https://github.com/apache/datasketches-rust/issues/28 for more information.
+-#[cfg(target_endian = "big")]
+-compile_error!("datasketches does not support big-endian targets");
++// Patched for Collective Toolbox (under this file's existing Apache-2.0 license):
++// big-endian targets are supported by overriding multi-byte `Hasher::write_*`
++// methods on `XxHash64` and `MurmurHash3X64128` to feed little-endian bytes.
+ 
+ pub mod bloom;
+ pub mod common;
 diff -uraN original-deno_semver/Cargo.toml ./deno_semver/Cargo.toml
---- original-deno_semver/Cargo.toml	2026-12-01 06:33:48.557584556 +0000
-+++ ./deno_semver/Cargo.toml	2026-12-01 06:33:48.557584556 +0000
+--- original-deno_semver/Cargo.toml	2026-12-02 01:05:27.863263792 +0000
++++ ./deno_semver/Cargo.toml	2026-12-02 01:05:27.867263991 +0000
 @@ -78,13 +78,3 @@
  [dev-dependencies.serde_json]
  version = "1.0.67"
@@ -151,8 +363,8 @@ diff -uraN original-deno_semver/Cargo.toml ./deno_semver/Cargo.toml
 -[target."cfg(any(unix, windows))".dependencies.hipstr]
 -version = "0.6"
 diff -uraN original-deno_semver/src/string.rs ./deno_semver/src/string.rs
---- original-deno_semver/src/string.rs	2026-12-01 06:33:48.557584556 +0000
-+++ ./deno_semver/src/string.rs	2026-12-01 06:33:48.557584556 +0000
+--- original-deno_semver/src/string.rs	2026-12-02 01:05:27.863263792 +0000
++++ ./deno_semver/src/string.rs	2026-12-02 01:05:27.867263991 +0000
 @@ -137,123 +137,6 @@
    };
  }
@@ -289,8 +501,8 @@ diff -uraN original-deno_semver/src/string.rs ./deno_semver/src/string.rs
 -pub use stack_string::StackString;
 +pub use small_stack_string::SmallStackString;
 diff -uraN original-egui/Cargo.toml ./egui/Cargo.toml
---- original-egui/Cargo.toml	2026-12-01 06:33:49.801605915 +0000
-+++ ./egui/Cargo.toml	2026-12-01 06:33:49.817606191 +0000
+--- original-egui/Cargo.toml	2026-12-02 01:05:30.395390419 +0000
++++ ./egui/Cargo.toml	2026-12-02 01:05:30.407391020 +0000
 @@ -1,17 +1,18 @@
  [package]
  name = "egui"
@@ -357,8 +569,8 @@ diff -uraN original-egui/Cargo.toml ./egui/Cargo.toml
 +serde = { optional = true, version = "1.0.228", features = ["derive", "rc"] }
 \ No newline at end of file
 diff -uraN original-egui/src/lib.rs ./egui/src/lib.rs
---- original-egui/src/lib.rs	2026-12-01 06:33:49.801605915 +0000
-+++ ./egui/src/lib.rs	2026-12-01 06:33:49.817606191 +0000
+--- original-egui/src/lib.rs	2026-12-02 01:05:30.395390419 +0000
++++ ./egui/src/lib.rs	2026-12-02 01:05:30.403390820 +0000
 @@ -488,8 +488,8 @@
          Key, UserData,
          input::*,
@@ -371,8 +583,8 @@ diff -uraN original-egui/src/lib.rs ./egui/src/lib.rs
      },
      drag_and_drop::DragAndDrop,
 diff -uraN original-egui/src/memory/mod.rs ./egui/src/memory/mod.rs
---- original-egui/src/memory/mod.rs	2026-12-01 06:33:49.797605847 +0000
-+++ ./egui/src/memory/mod.rs	2026-12-01 06:33:49.809606052 +0000
+--- original-egui/src/memory/mod.rs	2026-12-02 01:05:30.391390218 +0000
++++ ./egui/src/memory/mod.rs	2026-12-02 01:05:30.403390820 +0000
 @@ -481,7 +481,16 @@
      last_interested: Option<Id>,
  
@@ -591,8 +803,8 @@ diff -uraN original-egui/src/memory/mod.rs ./egui/src/memory/mod.rs
  
      /// Returns true if
 diff -uraN original-egui/src/response.rs ./egui/src/response.rs
---- original-egui/src/response.rs	2026-12-01 06:33:49.801605915 +0000
-+++ ./egui/src/response.rs	2026-12-01 06:33:49.817606191 +0000
+--- original-egui/src/response.rs	2026-12-02 01:05:30.395390419 +0000
++++ ./egui/src/response.rs	2026-12-02 01:05:30.407391020 +0000
 @@ -6,6 +6,7 @@
      emath::{Align, Pos2, Rect, Vec2},
      pass_state,
@@ -618,8 +830,8 @@ diff -uraN original-egui/src/response.rs ./egui/src/response.rs
      ///
      /// This is only true if the widget sense drags.
 diff -uraN original-egui_software_backend/Cargo.toml ./egui_software_backend/Cargo.toml
---- original-egui_software_backend/Cargo.toml	2026-12-01 06:33:51.473634623 +0000
-+++ ./egui_software_backend/Cargo.toml	2026-12-01 06:33:51.485634828 +0000
+--- original-egui_software_backend/Cargo.toml	2026-12-02 01:05:33.379540433 +0000
++++ ./egui_software_backend/Cargo.toml	2026-12-02 01:05:33.383540635 +0000
 @@ -8,6 +8,12 @@
  readme = "README.md"
  license = "MIT OR Apache-2.0"
@@ -726,7 +938,7 @@ diff -uraN original-egui_software_backend/Cargo.toml ./egui_software_backend/Car
  allow_attributes = "warn"
 diff -uraN original-egui_software_backend/src/app_config.rs ./egui_software_backend/src/app_config.rs
 --- original-egui_software_backend/src/app_config.rs	1970-01-01 00:00:00.000000000 +0000
-+++ ./egui_software_backend/src/app_config.rs	2026-12-01 06:33:51.485634828 +0000
++++ ./egui_software_backend/src/app_config.rs	2026-12-02 01:05:33.383540635 +0000
 @@ -0,0 +1,363 @@
 +use alloc::string::String;
 +use alloc::sync::Arc;
@@ -1092,8 +1304,8 @@ diff -uraN original-egui_software_backend/src/app_config.rs ./egui_software_back
 +    }
 +}
 diff -uraN original-egui_software_backend/src/lib.rs ./egui_software_backend/src/lib.rs
---- original-egui_software_backend/src/lib.rs	2026-12-01 06:33:51.473634623 +0000
-+++ ./egui_software_backend/src/lib.rs	2026-12-01 06:33:51.485634828 +0000
+--- original-egui_software_backend/src/lib.rs	2026-12-02 01:05:33.379540433 +0000
++++ ./egui_software_backend/src/lib.rs	2026-12-02 01:05:33.383540635 +0000
 @@ -6,11 +6,12 @@
  //!let buffer = &mut vec![[0u8; 4]; 512 * 512];
  //!let mut buffer_ref = BufferMutRef::new(buffer, 512, 512);
@@ -1181,8 +1393,8 @@ diff -uraN original-egui_software_backend/src/lib.rs ./egui_software_backend/src
      ///
      /// # Arguments
 diff -uraN original-egui_software_backend/src/render.rs ./egui_software_backend/src/render.rs
---- original-egui_software_backend/src/render.rs	2026-12-01 06:33:51.473634623 +0000
-+++ ./egui_software_backend/src/render.rs	2026-12-01 06:33:51.477634691 +0000
+--- original-egui_software_backend/src/render.rs	2026-12-02 01:05:33.379540433 +0000
++++ ./egui_software_backend/src/render.rs	2026-12-02 01:05:33.383540635 +0000
 @@ -49,7 +49,10 @@
          )
      }
@@ -1196,8 +1408,8 @@ diff -uraN original-egui_software_backend/src/render.rs ./egui_software_backend/
          textures,
          buffer,
 diff -uraN original-egui_software_backend/src/winit.rs ./egui_software_backend/src/winit.rs
---- original-egui_software_backend/src/winit.rs	2026-12-01 06:33:51.473634623 +0000
-+++ ./egui_software_backend/src/winit.rs	2026-12-01 06:33:51.485634828 +0000
+--- original-egui_software_backend/src/winit.rs	2026-12-02 01:05:33.379540433 +0000
++++ ./egui_software_backend/src/winit.rs	2026-12-02 01:05:33.383540635 +0000
 @@ -1,13 +1,13 @@
 +use crate::app_config::{App, SoftwareBackend, SoftwareBackendAppConfiguration};
  use crate::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
@@ -1989,8 +2201,8 @@ diff -uraN original-egui_software_backend/src/winit.rs ./egui_software_backend/s
 +    Some(text.chars().skip(start).take(end - start).collect())
 +}
 diff -uraN original-egui-winit/Cargo.toml ./egui-winit/Cargo.toml
---- original-egui-winit/Cargo.toml	2026-12-01 06:33:53.041661543 +0000
-+++ ./egui-winit/Cargo.toml	2026-12-01 06:33:53.045661611 +0000
+--- original-egui-winit/Cargo.toml	2026-12-02 01:05:36.367691488 +0000
++++ ./egui-winit/Cargo.toml	2026-12-02 01:05:36.371691691 +0000
 @@ -1,17 +1,18 @@
  [package]
  name = "egui-winit"
@@ -2087,8 +2299,8 @@ diff -uraN original-egui-winit/Cargo.toml ./egui-winit/Cargo.toml
 +arboard = { version = "3.6.1", optional = true, features = ["image-data"] }
 \ No newline at end of file
 diff -uraN original-egui-winit/src/clipboard.rs ./egui-winit/src/clipboard.rs
---- original-egui-winit/src/clipboard.rs	2026-12-01 06:33:53.041661543 +0000
-+++ ./egui-winit/src/clipboard.rs	2026-12-01 06:33:53.045661611 +0000
+--- original-egui-winit/src/clipboard.rs	2026-12-02 01:05:36.367691488 +0000
++++ ./egui-winit/src/clipboard.rs	2026-12-02 01:05:36.371691691 +0000
 @@ -181,7 +181,7 @@
  
      if let Some(RawDisplayHandle::Wayland(display)) = raw_display_handle {
@@ -2099,8 +2311,8 @@ diff -uraN original-egui-winit/src/clipboard.rs ./egui-winit/src/clipboard.rs
      } else {
          #[cfg(feature = "wayland")]
 diff -uraN original-freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c ./freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c
---- original-freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c	2026-12-01 06:33:54.537687226 +0000
-+++ ./freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c	2026-12-01 06:33:54.709690179 +0000
+--- original-freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c	2026-12-02 01:05:39.395845402 +0000
++++ ./freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c	2026-12-02 01:05:39.519851723 +0000
 @@ -101,9 +101,11 @@
  	void (*fn)(int, char **, char **);
  	size_t array_size, n;
@@ -2116,9 +2328,34 @@ diff -uraN original-freebsd-sysroot/src/freebsd/lib/csu/common/ignore_init.c ./f
  	atexit(finalizer);
  
  	array_size = __preinit_array_end - __preinit_array_start;
+diff -uraN original-libc/.gitignore ./libc/.gitignore
+--- original-libc/.gitignore	2026-12-02 01:05:50.664425225 +0000
++++ ./libc/.gitignore	1970-01-01 00:00:00.000000000 +0000
+@@ -1,2 +0,0 @@
+-target
+-*~
+diff -uraN original-libc/src/new/apple/xnu/machine/_mcontext.rs ./libc/src/new/apple/xnu/machine/_mcontext.rs
+--- original-libc/src/new/apple/xnu/machine/_mcontext.rs	2026-12-02 01:05:50.668425432 +0000
++++ ./libc/src/new/apple/xnu/machine/_mcontext.rs	2026-12-02 01:05:50.692426678 +0000
+@@ -1,3 +1,5 @@
++// Patched for Collective Toolbox (under this file's existing MIT OR Apache-2.0 license):
++// add opaque mcontext_t pointer typedef for 32/64-bit PowerPC Darwin.
+ //! Header: `machine/_mcontext.h`
+ 
+ cfg_if! {
+@@ -5,6 +7,9 @@
+         pub use crate::i386::_mcontext::*;
+     } else if #[cfg(any(target_arch = "arm", target_arch = "aarch64"))] {
+         pub use crate::arm::_mcontext::*;
++    } else if #[cfg(any(target_arch = "powerpc", target_arch = "powerpc64"))] {
++        pub enum __darwin_mcontext {}
++        pub type mcontext_t = *mut __darwin_mcontext;
+     } else {
+         // Unsupported arch
+     }
 diff -uraN original-matchbox_socket/Cargo.toml ./matchbox_socket/Cargo.toml
---- original-matchbox_socket/Cargo.toml	2026-12-01 06:34:07.741913890 +0000
-+++ ./matchbox_socket/Cargo.toml	2026-12-01 06:34:07.745913958 +0000
+--- original-matchbox_socket/Cargo.toml	2026-12-02 01:06:02.233031321 +0000
++++ ./matchbox_socket/Cargo.toml	2026-12-02 01:06:02.233031321 +0000
 @@ -148,8 +148,8 @@
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies.async-tungstenite]
  version = "0.32"
@@ -2131,8 +2368,8 @@ diff -uraN original-matchbox_socket/Cargo.toml ./matchbox_socket/Cargo.toml
  default-features = false
  
 diff -uraN original-matchbox_socket/src/webrtc_socket/native.rs ./matchbox_socket/src/webrtc_socket/native.rs
---- original-matchbox_socket/src/webrtc_socket/native.rs	2026-12-01 06:34:07.741913890 +0000
-+++ ./matchbox_socket/src/webrtc_socket/native.rs	2026-12-01 06:34:07.745913958 +0000
+--- original-matchbox_socket/src/webrtc_socket/native.rs	2026-12-02 01:06:02.229031110 +0000
++++ ./matchbox_socket/src/webrtc_socket/native.rs	2026-12-02 01:06:02.233031321 +0000
 @@ -13,7 +13,7 @@
  use async_trait::async_trait;
  use async_tungstenite::{
@@ -2143,8 +2380,8 @@ diff -uraN original-matchbox_socket/src/webrtc_socket/native.rs ./matchbox_socke
  };
  use bytes::Bytes;
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml	2026-12-01 06:34:13.358010284 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml	2026-12-01 06:34:13.478012343 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml	2026-12-02 01:06:14.313674943 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.toml	2026-12-02 01:06:14.469683322 +0000
 @@ -136,7 +136,7 @@
  version = "0.5.0"
  authors = ["RustPython Team"]
@@ -2155,8 +2392,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Cargo.to
  license = "MIT"
  
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs	2026-12-01 06:34:13.430011518 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs	2026-12-01 06:34:13.586014197 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs	2026-12-02 01:06:14.421680744 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/codegen/src/unparse.rs	2026-12-02 01:06:14.601690413 +0000
 @@ -23,6 +23,16 @@
      pub const EXPR: u8 = BOR;
  }
@@ -2202,8 +2439,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/c
                  Unparser::new(f, self.source).unparse_fstring_body(&tstring.elements)
              })
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs	2026-12-01 06:34:13.430011518 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs	2026-12-01 06:34:13.586014197 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs	2026-12-02 01:06:14.425680959 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/common/src/refcount.rs	2026-12-02 01:06:14.601690413 +0000
 @@ -1,17 +1,14 @@
  use crate::atomic::{Ordering, PyAtomic, Radium};
  
@@ -2309,8 +2546,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/c
              }
              let new_state = old.add_strong(1);
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs	2026-12-01 06:34:13.430011518 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs	2026-12-01 06:34:13.586014197 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs	2026-12-02 01:06:14.425680959 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/compiler-core/src/bytecode/instruction.rs	2026-12-02 01:06:14.601690413 +0000
 @@ -1731,8 +1731,26 @@
          level: usize,
      ) -> fmt::Result;
@@ -2341,8 +2578,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/c
  }
  
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs	2026-12-01 06:34:13.434011587 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs	2026-12-01 06:34:13.586014197 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs	2026-12-02 01:06:14.425680959 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/doc/src/data.inc.rs	2026-12-02 01:06:14.605690628 +0000
 @@ -1,15717 +1,2 @@
 -// This file was auto-generated by `.github/workflows/update-doc-db.yml`.
 -// CPython version: 3.14.4
@@ -18064,8 +18301,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/d
 +// Auto-generated stub for offline/vendored build
 +pub static DB: phf::Map<&'static str, &'static str> = phf::phf_map! {};
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs	2026-12-01 06:34:13.434011587 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs	2026-12-01 06:34:13.586014197 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs	2026-12-02 01:06:14.425680959 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/host_env/src/time.rs	2026-12-02 01:06:14.605690628 +0000
 @@ -14,7 +14,7 @@
      SystemTime::now().duration_since(UNIX_EPOCH)
  }
@@ -18077,8 +18314,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/h
      let mut info = unsafe { core::mem::zeroed() };
 File original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/pylib/Lib is a regular file while file ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/pylib/Lib is a directory
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml	2026-12-01 06:34:13.434011587 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml	2026-12-01 06:34:13.590014265 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml	2026-12-02 01:06:14.429681174 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/Cargo.toml	2026-12-02 01:06:14.609690843 +0000
 @@ -90,6 +90,7 @@
  flate2 = { version = "1.1.9", default-features = false, features = ["zlib-rs"] }
  libz-sys = { package = "libz-rs-sys", version = "0.5" }
@@ -18097,8 +18334,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/s
  [target.'cfg(windows)'.dependencies]
  paste = { workspace = true }
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs	2026-12-01 06:34:13.434011587 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs	2026-12-01 06:34:13.590014265 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs	2026-12-02 01:06:14.429681174 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/lzma.rs	2026-12-02 01:06:14.609690843 +0000
 @@ -5,66 +5,73 @@
  #[pymodule]
  mod _lzma {
@@ -19347,8 +19584,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/s
      }
  }
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs	2026-12-01 06:34:13.434011587 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs	2026-12-01 06:34:13.590014265 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs	2026-12-02 01:06:14.429681174 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/stdlib/src/multiprocessing.rs	2026-12-02 01:06:14.609690843 +0000
 @@ -460,7 +460,8 @@
              }
  
@@ -19360,8 +19597,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/s
              let now_usec = now.tv_sec as i64 * 1_000_000 + now.tv_usec as i64;
  
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml	2026-12-01 06:34:13.590014265 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Cargo.toml	2026-12-02 01:06:14.613691058 +0000
 @@ -101,9 +101,10 @@
  errno = "0.3"
  widestring = { workspace = true }
@@ -19377,8 +19614,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
  [target.'cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))'.dependencies]
  num_cpus = "1.17.0"
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py	2026-12-01 06:34:13.482012412 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/codecs.py	2026-12-02 01:06:14.477683752 +0000
 @@ -1 +1,1125 @@
 -../../../../Lib/codecs.py
 \ No newline at end of file
@@ -20508,8 +20745,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +if _false:
 +    import encodings  # noqa: F401
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py	2026-12-01 06:34:13.482012412 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/copyreg.py	2026-12-02 01:06:14.477683752 +0000
 @@ -1 +1,222 @@
 -../../../../Lib/copyreg.py
 \ No newline at end of file
@@ -20736,8 +20973,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +
 +# Extension codes are assigned by the Python Software Foundation.
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py	2026-12-01 06:34:13.486012480 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_ascii.py	2026-12-02 01:06:14.481683967 +0000
 @@ -1 +1,50 @@
 -../../../../Lib/encodings/ascii.py
 \ No newline at end of file
@@ -20792,8 +21029,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +        streamreader=StreamReader,
 +    )
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py	2026-12-01 06:34:13.498012687 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/core_modules/encodings_utf_8.py	2026-12-02 01:06:14.489684397 +0000
 @@ -1 +1,42 @@
 -../../../../Lib/encodings/utf_8.py
 \ No newline at end of file
@@ -20840,8 +21077,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +        streamwriter=StreamWriter,
 +    )
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py	2026-12-01 06:34:13.498012687 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib_external.py	2026-12-02 01:06:14.489684397 +0000
 @@ -1 +1,1562 @@
 -../../../../Lib/importlib/_bootstrap_external.py
 \ No newline at end of file
@@ -22408,8 +22645,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +    sys.path_hooks.extend([FileFinder.path_hook(*supported_loaders)])
 +    sys.meta_path.append(PathFinder)
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py	2026-12-01 06:34:13.498012687 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_frozen_importlib.py	2026-12-02 01:06:14.489684397 +0000
 @@ -1 +1,1562 @@
 -../../../../Lib/importlib/_bootstrap.py
 \ No newline at end of file
@@ -23976,8 +24213,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +    _bootstrap_external = _frozen_importlib_external
 +    _frozen_importlib_external._install(sys.modules[__name__])
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py	2026-12-01 06:34:13.478012343 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__hello__.py	2026-12-02 01:06:14.473683537 +0000
 @@ -1 +1,16 @@
 -../../../../Lib/__hello__.py
 \ No newline at end of file
@@ -23999,8 +24236,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +    main()
 File original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__phello__ is a regular file while file ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/__phello__ is a directory
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py	2026-12-01 06:34:13.438011657 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py	2026-12-01 06:34:13.478012343 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py	2026-12-02 01:06:14.433681388 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/Lib/python_builtins/_thread.py	2026-12-02 01:06:14.473683537 +0000
 @@ -1 +1,338 @@
 -../../../../Lib/_dummy_thread.py
 \ No newline at end of file
@@ -24343,8 +24580,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
 +        except KeyError:
 +            raise AttributeError(name)
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs	2026-12-01 06:34:13.442011725 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs	2026-12-01 06:34:13.594014333 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs	2026-12-02 01:06:14.441681819 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_codecs.rs	2026-12-02 01:06:14.621691488 +0000
 @@ -304,8 +304,14 @@
          delegate_pycodecs!(charmap_decode, args, vm)
      }
@@ -24363,8 +24600,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
      #[pyfunction]
      fn utf_16_le_encode(args: FuncArgs, vm: &VirtualMachine) -> PyResult {
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs	2026-12-01 06:34:13.442011725 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs	2026-12-01 06:34:13.594014333 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs	2026-12-02 01:06:14.441681819 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/_io.rs	2026-12-02 01:06:14.621691488 +0000
 @@ -2574,7 +2574,7 @@
                  return None;
              }
@@ -24375,8 +24612,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
                  ($t:ty, $off:ident) => {
                      <$t>::from_ne_bytes(*buf[Self::$off..].first_chunk().unwrap())
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs	2026-12-01 06:34:13.442011725 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs	2026-12-01 06:34:13.598014402 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs	2026-12-02 01:06:14.441681819 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/mod.rs	2026-12-02 01:06:14.621691488 +0000
 @@ -38,17 +38,8 @@
  #[path = "posix_compat.rs"]
  pub mod posix;
@@ -24417,8 +24654,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
          _functools::module_def(ctx),
          gc::module_def(ctx),
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs	2026-12-01 06:34:13.442011725 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs	2026-12-01 06:34:13.598014402 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs	2026-12-02 01:06:14.445682034 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/stdlib/time.rs	2026-12-02 01:06:14.621691488 +0000
 @@ -44,7 +44,7 @@
      #[cfg(any(unix, windows))]
      use rustpython_host_env::time::asctime_from_tm;
@@ -24447,8 +24684,8 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
              .collect::<String>();
  
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs	2026-12-01 06:34:13.442011725 +0000
-+++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs	2026-12-01 06:34:13.598014402 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs	2026-12-02 01:06:14.445682034 +0000
++++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/vm/src/vm/mod.rs	2026-12-02 01:06:14.621691488 +0000
 @@ -771,12 +771,12 @@
  
          vm.builtins.init_dict(
@@ -24465,7 +24702,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/crates/v
          );
          // let name = vm.sys_module.get_attr("__name__", &vm).unwrap();
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/workflows/upgrade-pylib.lock.yml ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/workflows/upgrade-pylib.lock.yml
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/workflows/upgrade-pylib.lock.yml	2026-12-01 06:34:13.358010284 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/workflows/upgrade-pylib.lock.yml	2026-12-02 01:06:14.313674943 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/workflows/upgrade-pylib.lock.yml	1970-01-01 00:00:00.000000000 +0000
 @@ -1,1093 +0,0 @@
 -#
@@ -25562,7 +25799,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/.github/
 -            await main();
 -
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opcode_metadata.py ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opcode_metadata.py
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opcode_metadata.py	2026-12-01 06:34:13.358010284 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opcode_metadata.py	2026-12-02 01:06:14.313674943 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opcode_metadata.py	1970-01-01 00:00:00.000000000 +0000
 @@ -1,371 +0,0 @@
 -# This file is generated by scripts/generate_opcode_metadata.py
@@ -25937,7 +26174,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/_opc
 -HAVE_ARGUMENT = 43
 -MIN_INSTRUMENTED_OPCODE = 234
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlauncher.exe ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlauncher.exe
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlauncher.exe	2026-12-01 06:34:13.426011450 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlauncher.exe	2026-12-02 01:06:14.417680529 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlauncher.exe	1970-01-01 00:00:00.000000000 +0000
 @@ -1,766 +0,0 @@
 -MZê       ˇˇ  ∏       @                                      ∫ ¥	Õ!∏LÕ!This program cannot be run in DOS mode.
@@ -26708,7 +26945,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv
 -¨ (˜ ¨ `¨ @˜ `¨ ó¨ X˜ †¨ ·¨ p˜ ¨ *≠ à˜ 0≠ q≠ †˜ Ä≠ ¡≠ ∏˜ –≠ Æ –˜ Æ NÆ Ë˜ PÆ ëÆ  ¯ †Æ ŒÆ ∏© –Æ gØ ê˘ pØ ∫Ø §˘ ¿Ø ˇ∞ ¯˘  ± å± ˙ ê± ¿± ∏© ¿± ^≤ x˙ `≤ ∆≤ å˙ –≤ ≥ †˙ @≥ „∫ Ù˙ ∫ "ª ,˚ 0ª æ 4˚ æ Jæ X˚ Pæ ìæ p˚ †æ ◊æ à˚ ‡æ ø †˚ 0ø uø H¸ Äø åø ƒ¸ êø >¿ Ã¸ @¿ Ç¿ Ë¸ ∞¿ N¡ D˝ P¡ Ë¡ X˝ ¡ ¢≈ l˝ ∞≈ À≈ å˝ ≈ -« Ï˝ 0« ©… ˛ ∞… À ∞Ë À @À ∏© @À kÀ 4˛ ÄÀ ŒÀ @˛ –À ÜÃ 4˛ àÃ òÃ ƒ¸ òÃ ±Ã ƒ¸ ¥Ã 0Œ H˛ 0Œ BŒ ƒ¸ LŒ ÖŒ ƒ¸ àŒ ¬Œ ƒ¸ ƒŒ Oœ 4˛ Pœ Ëœ à˛ Ëœ – 4˛ – 5– 4˛ 8– r– 4˛ t– ã– ƒ¸ å– ;— ∞˛ t— è— ƒ¸ ∏— ” º˛ ” ^” ƒ¸ p” ”” Ã˛ ‘” ‘ Ã˛ ‘ L‘ Ã˛ T‘ È÷ ÿ˛ ‡◊ ‚◊ ˛  ÿ ÿ ¯˛ ÿ )ÿ 0® )ÿ Cÿ 0® Pÿ çÿ ú© êÿ %Ÿ ¶ 0Ÿ †Ÿ ®© †Ÿ πŸ Ï© ¿Ÿ –Ÿ 0® –Ÿ %⁄ ‰™ 0⁄ k⁄ 0® p⁄ ﬂ⁄ ™ ‡⁄ O€ ™ P€ ø€ ™ ¿€ ‹ ‰™  ‹ ?‹ 0® @‹ ¡‹ ´ ¡‹ ˇ‹ ú©  › D› $´ D› ™› ™ ∞› ˜› 0´  ﬁ ﬁ D´ ﬁ Vﬂ ú™ Vﬂ rﬂ 0® Äﬂ æﬂ $´ ¿ﬂ ‚ﬂ ¯© ﬂ Ø· î∆ ∞· Ù· ¥∆  ‚ ¥‚ ÿ© ¿‚ û‰ ™ †‰ bÂ ¯• pÂ ΩÊ êÀ ¿Ê Á ∞À Á dÁ ú© pÁ ≈Á ‰™ –Á Ë ú©  Ë ]Ë ú© Ë –Ë »‹ –Ë “È ∞Ë ‡È LÍ 4ÿ PÍ ºÍ 4ÿ ¿Í ,Î 4ÿ 0Î úÎ 4ÿ †Î Ï 4ÿ Ï ÷Ï Ï≈ ‡Ï iÌ 4ÿ pÌ rÓ ∞Ë ÄÓ Ô P¸ Ô éÔ l¸ êÔ ˚ ˛  Ò õÒ (˛ õÒ πÒ Ä˛ πÒ —Ò ®˛                                                                                                    P   ê£ò£†£®£∞£¿£–£Ë££§¿§(•®•‡•¯•0¶H¶`¶x¶Ä¶ò¶†¶®¶∞¶∏¶¿¶»¶–¶¶(ß@ßXß`ßhß–ØËØ  @   °° °`¢p¢Ä¢ê¢‡¢¢ ££ £H£X£h£ò£∞£»£‡£¯£0§Ä§ê§∏§»§ ••`• @ 0   P£∞™»™¯™ ´p´Ä´–´‡´´ ¨0¨@¨P¨ê¨†¨∞¨»¨®ØØ P ¥   0†H†–†‡†† °°h°Ä°ò°∞°»°X¢ê¢Ë¢£0£H£`£x£¿£ÿ££§X§p§†§ •h•Ä•ò•ÿ•¯•¶h¶ßpß†ß∏ß–ßËß ®®0®H®`®x®ê®∞®»®‡® ©0©8©@©H©`©H™P™X™`™h™p™Ä™à™ê™†™®™∞™∏™¿™ÿ™‡™Ë™™ ´´´¨H≠ò≠Æ8Æ‡ÆØ`Ø ` î   H†`†††»°¯° ¢H¢`¢x¢Ä¢à¢Ë¢¯¢£(£0£8£@£X£`£h£p£à£ê£ò£†£ÿ££P§x§à§†§–§§®H®X®h®ÿ®Ë®(©8©P©ê©Ë©@™h™†™™`´ ¨X¨ê¨–¨Ë¨(≠8≠H≠∏≠»≠ÿ≠ÆXÆhÆxÆ∞ÆÆ(ØàØ»Ø p ÿ   P†††∏†–†°0°ê°»°¢H¢ÿ££§`§p§à§†§∏§¯§• •8•x•®•¶(¶0¶Ë¶¯¶ß ßXßpßàß†ß∏ß–ß®(®»®© ©(©@©p©x©Ä©¿©–©™x™∏™™´ ´h´¿´–´Ë´ ¨¨¨¨ ¨(¨0¨P¨X¨`¨h¨p¨x¨Ä¨ÿ¨≠8≠H≠X≠h≠x≠à≠†≠®≠∞≠–≠ÿ≠‡≠Ë≠≠ÆÆÆ ÆPÆ`ÆpÆ¿Æ–Æ‡Æ ØàØ†Ø∏ØØ Ä ò    †8†H†x†à†Ë††°@°X°x°°ò¢∞¢££X£ò£∞£»£§h§®§¿§•P•h•¶X¶p¶à¶†¶∏¶–¶Ë¶ ßß ß(ß0ß8ß@ßHßPßXß∞ß¿ß–ß™8™ò™®™‡™™@´h´Ä´ò´∞´»´‡´¯´(¨0¨H¨`¨x¨ê¨®¨¿¨ÿ¨   ê †   (†0†8†@†H†P†X†`†h†p†x†Ä†à†ê†ò†††®†∞†∏†¿†»†–†ÿ†‡†Ë††¯† °°°° °(°0°8°@°H°P°X°`°h°p°à™†™®™¿™»™–™ÿ™‡™Ë™™¯™†´»´ ¨¨∞¨»¨‡¨0≠`≠h≠p≠®≠∏≠»≠@ÆÿÆÆØØàØ†Ø®Ø   †    0†H†P†X†`†h† °°°°      †ê†∏†X°                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 \ No newline at end of file
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlaunchert.exe ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlaunchert.exe
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlaunchert.exe	2026-12-01 06:34:13.426011450 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlaunchert.exe	2026-12-02 01:06:14.417680529 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvlaunchert.exe	1970-01-01 00:00:00.000000000 +0000
 @@ -1,769 +0,0 @@
 -MZê       ˇˇ  ∏       @                                      ∫ ¥	Õ!∏LÕ!This program cannot be run in DOS mode.
@@ -27482,7 +27719,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv
 -¨ (˜ ¨ `¨ @˜ `¨ ó¨ X˜ †¨ ·¨ p˜ ¨ *≠ à˜ 0≠ q≠ †˜ Ä≠ ¡≠ ∏˜ –≠ Æ –˜ Æ NÆ Ë˜ PÆ ëÆ  ¯ †Æ ŒÆ ¯• –Æ gØ ê˘ pØ ∫Ø §˘ ¿Ø ˇ∞ ¯˘  ± å± ˙ ê± ¿± ¯• ¿± ^≤ x˙ `≤ ∆≤ å˙ –≤ ≥ †˙ @≥ „∫ Ù˙ ∫ "ª ,˚ 0ª æ 4˚ æ Jæ X˚ Pæ ìæ p˚ †æ ◊æ à˚ ‡æ ø †˚ 0ø uø H¸ Äø åø ƒ¸ êø >¿ Ã¸ @¿ Ç¿ Ë¸ ∞¿ N¡ D˝ P¡ Ë¡ X˝ ¡ ¢≈ l˝ ∞≈ À≈ å˝ ≈ -« Ï˝ 0« ©… ˛ ∞… À ∞Ë À @À ¯• @À kÀ 4˛ ÄÀ ŒÀ @˛ –À ÜÃ 4˛ àÃ òÃ ƒ¸ òÃ ±Ã ƒ¸ ¥Ã 0Œ H˛ 0Œ BŒ ƒ¸ LŒ ÖŒ ƒ¸ àŒ ¬Œ ƒ¸ ƒŒ Oœ 4˛ Pœ Ëœ à˛ Ëœ – 4˛ – 5– 4˛ 8– r– 4˛ t– ã– ƒ¸ å– ;— ∞˛ t— è— ƒ¸ ∏— ” º˛ ” ^” ƒ¸ p” ”” Ã˛ ‘” ‘ Ã˛ ‘ L‘ Ã˛ T‘ È÷ ÿ˛ ‡◊ ‚◊ ˛  ÿ ÿ ¯˛ ÿ )ÿ 8® )ÿ Cÿ 8® Pÿ çÿ §© êÿ %Ÿ ¶ 0Ÿ †Ÿ ∞© †Ÿ πŸ Ï© ¿Ÿ –Ÿ 8® –Ÿ %⁄ ‰™ 0⁄ k⁄ 8® p⁄ ﬂ⁄ ™ ‡⁄ O€ ™ P€ ø€ ™ ¿€ ‹ ‰™  ‹ ?‹ 8® @‹ ¡‹ ´ ¡‹ ˇ‹ §©  › D› $´ D› ™› ™ ∞› ˜› 0´  ﬁ ﬁ D´ ﬁ Vﬂ ú™ Vﬂ rﬂ 8® Äﬂ æﬂ $´ ¿ﬂ ‚ﬂ ¯© ﬂ Ø· î∆ ∞· Ù· ¥∆  ‚ ¥‚ ÿ© ¿‚ û‰ ™ †‰ bÂ  ¶ pÂ ΩÊ êÀ ¿Ê Á ∞À Á dÁ §© pÁ ≈Á ‰™ –Á Ë §©  Ë ]Ë §© Ë –Ë »‹ –Ë “È ∞Ë ‡È LÍ 4ÿ PÍ ºÍ 4ÿ ¿Í ,Î 4ÿ 0Î úÎ 4ÿ †Î Ï 4ÿ Ï ÷Ï Ï≈ ‡Ï iÌ 4ÿ pÌ rÓ ∞Ë ÄÓ Ô P¸ Ô éÔ l¸ êÔ ˚ ˛  Ò õÒ (˛ õÒ πÒ Ä˛ πÒ —Ò ®˛                                                                                                    P   ê£ò£†£®£∞£¿£–£Ë££§¿§(•®•‡•¯•0¶H¶`¶x¶Ä¶ò¶†¶®¶∞¶∏¶¿¶»¶–¶¶(ß@ßXß`ßhß–ØËØ  @   °° °`¢p¢Ä¢ê¢‡¢¢ ££ £H£X£h£ò£∞£»£‡£¯£0§Ä§ê§∏§»§ ••`• @ 0   P£∞™»™¯™ ´p´Ä´–´‡´´ ¨0¨@¨P¨ê¨†¨∞¨»¨®ØØ P ¥   0†H†–†‡†† °°h°Ä°ò°∞°»°X¢ê¢Ë¢£0£H£`£x£¿£ÿ££§X§p§†§ •h•Ä•ò•ÿ•¯•¶h¶ßpß†ß∏ß–ßËß ®®0®H®`®x®ê®∞®»®‡® ©0©8©@©H©`©H™P™X™`™h™p™Ä™à™ê™†™®™∞™∏™¿™ÿ™‡™Ë™™ ´´´¨H≠ò≠Æ8Æ‡ÆØ`Ø ` î   H†`†††»°¯° ¢H¢`¢x¢Ä¢à¢Ë¢¯¢£(£0£8£@£X£`£h£p£à£ê£ò£†£ÿ££P§x§à§†§–§§®H®X®h®ÿ®Ë®(©8©P©ê©Ë©@™h™†™™`´ ¨X¨ê¨–¨Ë¨(≠8≠H≠∏≠»≠ÿ≠ÆXÆhÆxÆ∞ÆÆ(ØàØ»Ø p ÿ   P†††∏†–†°0°ê°»°¢H¢ÿ££§`§p§à§†§∏§¯§• •8•x•®•¶(¶0¶Ë¶¯¶ß ßXßpßàß†ß∏ß–ß®(®»®© ©(©@©p©x©Ä©¿©–©™x™∏™™´ ´h´¿´–´Ë´ ¨¨¨¨ ¨(¨0¨P¨X¨`¨h¨p¨x¨Ä¨ÿ¨≠8≠H≠X≠h≠x≠à≠†≠®≠∞≠–≠ÿ≠‡≠Ë≠≠ÆÆÆ ÆPÆ`ÆpÆ¿Æ–Æ‡Æ ØàØ†Ø∏ØØ Ä ò    †8†H†x†à†Ë††°@°X°x°°ò¢∞¢££X£ò£∞£»£§h§®§¿§•P•h•¶X¶p¶à¶†¶∏¶–¶Ë¶ ßß ß(ß0ß8ß@ßHßPßXß∞ß¿ß–ß™8™ò™®™‡™™@´h´Ä´ò´∞´»´‡´¯´(¨0¨H¨`¨x¨ê¨®¨¿¨ÿ¨   ê †   (†0†8†@†H†P†X†`†h†p†x†Ä†à†ê†ò†††®†∞†∏†¿†»†–†ÿ†‡†Ë††¯† °°°° °(°0°8°@°H°P°X°`°h°p°à™†™®™¿™»™–™ÿ™‡™Ë™™¯™†´»´ ¨¨∞¨»¨‡¨0≠`≠h≠p≠®≠∏≠»≠@ÆÿÆÆØØàØ†Ø®Ø   †    0†H†P†X†`†h† °°°°      †ê†∏†X°                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 \ No newline at end of file
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlauncher.exe ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlauncher.exe
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlauncher.exe	2026-12-01 06:34:13.426011450 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlauncher.exe	2026-12-02 01:06:14.417680529 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlauncher.exe	1970-01-01 00:00:00.000000000 +0000
 @@ -1,766 +0,0 @@
 -MZê       ˇˇ  ∏       @                                      ∫ ¥	Õ!∏LÕ!This program cannot be run in DOS mode.
@@ -28253,7 +28490,7 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv
 -¨ (˜ ¨ `¨ @˜ `¨ ó¨ X˜ †¨ ·¨ p˜ ¨ *≠ à˜ 0≠ q≠ †˜ Ä≠ ¡≠ ∏˜ –≠ Æ –˜ Æ NÆ Ë˜ PÆ ëÆ  ¯ †Æ ŒÆ ∏© –Æ gØ ê˘ pØ ∫Ø §˘ ¿Ø ˇ∞ ¯˘  ± å± ˙ ê± ¿± ∏© ¿± ^≤ x˙ `≤ ∆≤ å˙ –≤ ≥ †˙ @≥ „∫ Ù˙ ∫ "ª ,˚ 0ª æ 4˚ æ Jæ X˚ Pæ ìæ p˚ †æ ◊æ à˚ ‡æ ø †˚ 0ø uø H¸ Äø åø ƒ¸ êø >¿ Ã¸ @¿ Ç¿ Ë¸ ∞¿ N¡ D˝ P¡ Ë¡ X˝ ¡ ¢≈ l˝ ∞≈ À≈ å˝ ≈ -« Ï˝ 0« ©… ˛ ∞… À ∞Ë À @À ∏© @À kÀ 4˛ ÄÀ ŒÀ @˛ –À ÜÃ 4˛ àÃ òÃ ƒ¸ òÃ ±Ã ƒ¸ ¥Ã 0Œ H˛ 0Œ BŒ ƒ¸ LŒ ÖŒ ƒ¸ àŒ ¬Œ ƒ¸ ƒŒ Oœ 4˛ Pœ Ëœ à˛ Ëœ – 4˛ – 5– 4˛ 8– r– 4˛ t– ã– ƒ¸ å– ;— ∞˛ t— è— ƒ¸ ∏— ” º˛ ” ^” ƒ¸ p” ”” Ã˛ ‘” ‘ Ã˛ ‘ L‘ Ã˛ T‘ È÷ ÿ˛ ‡◊ ‚◊ ˛  ÿ ÿ ¯˛ ÿ )ÿ 0® )ÿ Cÿ 0® Pÿ çÿ ú© êÿ %Ÿ ¶ 0Ÿ †Ÿ ®© †Ÿ πŸ Ï© ¿Ÿ –Ÿ 0® –Ÿ %⁄ ‰™ 0⁄ k⁄ 0® p⁄ ﬂ⁄ ™ ‡⁄ O€ ™ P€ ø€ ™ ¿€ ‹ ‰™  ‹ ?‹ 0® @‹ ¡‹ ´ ¡‹ ˇ‹ ú©  › D› $´ D› ™› ™ ∞› ˜› 0´  ﬁ ﬁ D´ ﬁ Vﬂ ú™ Vﬂ rﬂ 0® Äﬂ æﬂ $´ ¿ﬂ ‚ﬂ ¯© ﬂ Ø· î∆ ∞· Ù· ¥∆  ‚ ¥‚ ÿ© ¿‚ û‰ ™ †‰ bÂ ¯• pÂ ΩÊ êÀ ¿Ê Á ∞À Á dÁ ú© pÁ ≈Á ‰™ –Á Ë ú©  Ë ]Ë ú© Ë –Ë »‹ –Ë “È ∞Ë ‡È LÍ 4ÿ PÍ ºÍ 4ÿ ¿Í ,Î 4ÿ 0Î úÎ 4ÿ †Î Ï 4ÿ Ï ÷Ï Ï≈ ‡Ï iÌ 4ÿ pÌ rÓ ∞Ë ÄÓ Ô P¸ Ô éÔ l¸ êÔ ˚ ˛  Ò õÒ (˛ õÒ πÒ Ä˛ πÒ —Ò ®˛                                                                                                    P   ê£ò£†£®£∞£¿£–£Ë££§¿§(•®•‡•¯•0¶H¶`¶x¶Ä¶ò¶†¶®¶∞¶∏¶¿¶»¶–¶¶(ß@ßXß`ßhß–ØËØ  @   °° °`¢p¢Ä¢ê¢‡¢¢ ££ £H£X£h£ò£∞£»£‡£¯£0§Ä§ê§∏§»§ ••`• @ 0   P£∞™»™¯™ ´p´Ä´–´‡´´ ¨0¨@¨P¨ê¨†¨∞¨»¨®ØØ P ¥   0†H†–†‡†† °°h°Ä°ò°∞°»°X¢ê¢Ë¢£0£H£`£x£¿£ÿ££§X§p§†§ •h•Ä•ò•ÿ•¯•¶h¶ßpß†ß∏ß–ßËß ®®0®H®`®x®ê®∞®»®‡® ©0©8©@©H©`©H™P™X™`™h™p™Ä™à™ê™†™®™∞™∏™¿™ÿ™‡™Ë™™ ´´´¨H≠ò≠Æ8Æ‡ÆØ`Ø ` î   H†`†††»°¯° ¢H¢`¢x¢Ä¢à¢Ë¢¯¢£(£0£8£@£X£`£h£p£à£ê£ò£†£ÿ££P§x§à§†§–§§®H®X®h®ÿ®Ë®(©8©P©ê©Ë©@™h™†™™`´ ¨X¨ê¨–¨Ë¨(≠8≠H≠∏≠»≠ÿ≠ÆXÆhÆxÆ∞ÆÆ(ØàØ»Ø p ÿ   P†††∏†–†°0°ê°»°¢H¢ÿ££§`§p§à§†§∏§¯§• •8•x•®•¶(¶0¶Ë¶¯¶ß ßXßpßàß†ß∏ß–ß®(®»®© ©(©@©p©x©Ä©¿©–©™x™∏™™´ ´h´¿´–´Ë´ ¨¨¨¨ ¨(¨0¨P¨X¨`¨h¨p¨x¨Ä¨ÿ¨≠8≠H≠X≠h≠x≠à≠†≠®≠∞≠–≠ÿ≠‡≠Ë≠≠ÆÆÆ ÆPÆ`ÆpÆ¿Æ–Æ‡Æ ØàØ†Ø∏ØØ Ä ò    †8†H†x†à†Ë††°@°X°x°°ò¢∞¢££X£ò£∞£»£§h§®§¿§•P•h•¶X¶p¶à¶†¶∏¶–¶Ë¶ ßß ß(ß0ß8ß@ßHßPßXß∞ß¿ß–ß™8™ò™®™‡™™@´h´Ä´ò´∞´»´‡´¯´(¨0¨H¨`¨x¨ê¨®¨¿¨ÿ¨   ê †   (†0†8†@†H†P†X†`†h†p†x†Ä†à†ê†ò†††®†∞†∏†¿†»†–†ÿ†‡†Ë††¯† °°°° °(°0°8°@°H°P°X°`°h°p°à™†™®™¿™»™–™ÿ™‡™Ë™™¯™†´»´ ¨¨∞¨»¨‡¨0≠`≠h≠p≠®≠∏≠»≠@ÆÿÆÆØØàØ†Ø®Ø   †    0†H†P†X†`†h† °°°°      †ê†∏†X°                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 \ No newline at end of file
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlaunchert.exe ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlaunchert.exe
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlaunchert.exe	2026-12-01 06:34:13.426011450 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlaunchert.exe	2026-12-02 01:06:14.417680529 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv/scripts/nt/venvwlaunchert.exe	1970-01-01 00:00:00.000000000 +0000
 @@ -1,766 +0,0 @@
 -MZê       ˇˇ  ∏       @                                      ∫ ¥	Õ!∏LÕ!This program cannot be run in DOS mode.
@@ -29024,14 +29261,14 @@ diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/Lib/venv
 -¨ (˜ ¨ `¨ @˜ `¨ ó¨ X˜ †¨ ·¨ p˜ ¨ *≠ à˜ 0≠ q≠ †˜ Ä≠ ¡≠ ∏˜ –≠ Æ –˜ Æ NÆ Ë˜ PÆ ëÆ  ¯ †Æ ŒÆ ¨ –Æ gØ ê˘ pØ ∫Ø §˘ ¿Ø ˇ∞ ¯˘  ± å± ˙ ê± ¿± ¨ ¿± ^≤ x˙ `≤ ∆≤ å˙ –≤ ≥ †˙ @≥ „∫ Ù˙ ∫ "ª ,˚ 0ª æ 4˚ æ Jæ X˚ Pæ ìæ p˚ †æ ◊æ à˚ ‡æ ø †˚ 0ø uø H¸ Äø åø ƒ¸ êø >¿ Ã¸ @¿ Ç¿ Ë¸ ∞¿ N¡ D˝ P¡ Ë¡ X˝ ¡ ¢≈ l˝ ∞≈ À≈ å˝ ≈ -« Ï˝ 0« ©… ˛ ∞… À ∞Ë À @À ¨ @À kÀ 4˛ ÄÀ ŒÀ @˛ –À ÜÃ 4˛ àÃ òÃ ƒ¸ òÃ ±Ã ƒ¸ ¥Ã 0Œ H˛ 0Œ BŒ ƒ¸ LŒ ÖŒ ƒ¸ àŒ ¬Œ ƒ¸ ƒŒ Oœ 4˛ Pœ Ëœ à˛ Ëœ – 4˛ – 5– 4˛ 8– r– 4˛ t– ã– ƒ¸ å– ;— ∞˛ t— è— ƒ¸ ∏— ” º˛ ” ^” ƒ¸ p” ”” Ã˛ ‘” ‘ Ã˛ ‘ L‘ Ã˛ T‘ È÷ ÿ˛ ‡◊ ‚◊ ˛  ÿ ÿ ¯˛ ÿ )ÿ 0® )ÿ Cÿ 0® Pÿ çÿ ú© êÿ %Ÿ ¶ 0Ÿ †Ÿ ®© †Ÿ πŸ ‰© ¿Ÿ –Ÿ 0® –Ÿ %⁄ ‹™ 0⁄ k⁄ 0® p⁄ ﬂ⁄ Ë™ ‡⁄ O€ Ë™ P€ ø€ Ë™ ¿€ ‹ ‹™  ‹ ?‹ 0® @‹ ¡‹  ´ ¡‹ ˇ‹ ú©  › D› ´ D› ™› Ë™ ∞› ˜› (´  ﬁ ﬁ <´ ﬁ Vﬂ î™ Vﬂ rﬂ 0® Äﬂ æﬂ ´ ¿ﬂ ‚ﬂ © ﬂ Ø· î∆ ∞· Ù· ¥∆  ‚ ¥‚ –© ¿‚ û‰ ™ †‰ bÂ ¯• pÂ ΩÊ êÀ ¿Ê Á ∞À Á dÁ ú© pÁ ≈Á ‹™ –Á Ë ú©  Ë ]Ë ú© Ë –Ë »‹ –Ë “È ∞Ë ‡È LÍ 4ÿ PÍ ºÍ 4ÿ ¿Í ,Î 4ÿ 0Î úÎ 4ÿ †Î Ï 4ÿ Ï ÷Ï Ï≈ ‡Ï iÌ 4ÿ pÌ rÓ ∞Ë ÄÓ Ô P¸ Ô éÔ l¸ êÔ ˚ ˛  Ò õÒ (˛ õÒ πÒ Ä˛ πÒ —Ò ®˛                                                                                                    P   ê£ò£†£®£∞£¿£–£Ë££§¿§(•®•‡•¯•0¶H¶`¶x¶Ä¶ò¶†¶®¶∞¶∏¶¿¶»¶–¶¶(ß@ßXß`ßhß–ØËØ  @   °° °`¢p¢Ä¢ê¢‡¢¢ ££ £H£X£h£ò£∞£»£‡£¯£0§Ä§ê§∏§»§ ••`• @ 0   P£∞™»™¯™ ´p´Ä´–´‡´´ ¨0¨@¨P¨ê¨†¨∞¨»¨®ØØ P ¥   0†H†–†‡†† °°h°Ä°ò°∞°»°X¢ê¢Ë¢£0£H£`£x£¿£ÿ££§X§p§†§ •h•Ä•ò•ÿ•¯•¶h¶ßpß†ß∏ß–ßËß ®®0®H®`®x®ê®∞®»®‡® ©0©8©@©H©`©H™P™X™`™h™p™Ä™à™ê™†™®™∞™∏™¿™ÿ™‡™Ë™™ ´´´¨H≠ò≠Æ8Æ‡ÆØ`Ø ` î   H†`†††»°¯° ¢H¢`¢x¢Ä¢à¢Ë¢¯¢£(£0£8£@£X£`£h£p£à£ê£ò£†£ÿ££P§x§à§†§–§§®H®X®h®ÿ®Ë®(©8©P©ê©Ë©@™h™†™™`´ ¨X¨ê¨–¨Ë¨(≠8≠H≠∏≠»≠ÿ≠ÆXÆhÆxÆ∞ÆÆ(ØàØ»Ø p ÿ   P†††∏†–†°0°ê°»°¢H¢ÿ££§`§p§à§†§∏§¯§• •8•x•®•¶(¶0¶Ë¶¯¶ß ßXßpßàß†ß∏ß–ß®(®»®© ©(©@©p©x©Ä©¿©–©™x™∏™™´ ´h´¿´–´Ë´ ¨¨¨¨ ¨(¨0¨P¨X¨`¨h¨p¨x¨Ä¨ÿ¨≠8≠H≠X≠h≠x≠à≠†≠®≠∞≠–≠ÿ≠‡≠Ë≠≠ÆÆÆ ÆPÆ`ÆpÆ¿Æ–Æ‡Æ ØàØ†Ø∏ØØ Ä ò    †8†H†x†à†Ë††°@°X°x°°ò¢∞¢££X£ò£∞£»£§h§®§¿§•P•h•¶X¶p¶à¶†¶∏¶–¶Ë¶ ßß ß(ß0ß8ß@ßHßPßXß∞ß¿ß–ß™8™ò™®™‡™™@´h´Ä´ò´∞´»´‡´¯´(¨0¨H¨`¨x¨ê¨®¨¿¨ÿ¨   ê †   (†0†8†@†H†P†X†`†h†p†x†Ä†à†ê†ò†††®†∞†∏†¿†»†–†ÿ†‡†Ë††¯† °°°° °(°0°8°@°H°P°X°`°h°p°à™†™®™¿™»™–™ÿ™‡™Ë™™¯™†´»´ ¨¨∞¨»¨‡¨0≠`≠h≠p≠®≠∏≠»≠@ÆÿÆÆØØàØ†Ø®Ø   †    0†H†P†X†`†h† °°°°      †ê†∏†X°                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 \ No newline at end of file
 diff -uraN original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/wasm/demo/.envrc ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/wasm/demo/.envrc
---- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/wasm/demo/.envrc	2026-12-01 06:34:13.354010214 +0000
+--- original-RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/wasm/demo/.envrc	2026-12-02 01:06:14.305674513 +0000
 +++ ./RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5/wasm/demo/.envrc	1970-01-01 00:00:00.000000000 +0000
 @@ -1,2 +0,0 @@
 -export NODE_OPTIONS=--openssl-legacy-provider
 -export PATH=$PATH:`pwd`/../../geckodriver
 diff -uraN original-smithay-clipboard/Cargo.toml ./smithay-clipboard/Cargo.toml
---- original-smithay-clipboard/Cargo.toml	2026-12-01 06:34:46.206573928 +0000
-+++ ./smithay-clipboard/Cargo.toml	2026-12-01 06:34:46.210573997 +0000
+--- original-smithay-clipboard/Cargo.toml	2026-12-02 01:07:00.580224411 +0000
++++ ./smithay-clipboard/Cargo.toml	2026-12-02 01:07:00.584224636 +0000
 @@ -9,11 +9,12 @@
  license = "MIT"
  keywords = ["clipboard", "wayland"]
@@ -29047,8 +29284,8 @@ diff -uraN original-smithay-clipboard/Cargo.toml ./smithay-clipboard/Cargo.toml
  [dev-dependencies]
  sctk = { package = "smithay-client-toolkit", version = "0.20.0", default-features = false, features = ["calloop", "xkbcommon"] }
 diff -uraN original-smithay-clipboard/src/lib.rs ./smithay-clipboard/src/lib.rs
---- original-smithay-clipboard/src/lib.rs	2026-12-01 06:34:46.206573928 +0000
-+++ ./smithay-clipboard/src/lib.rs	2026-12-01 06:34:46.210573997 +0000
+--- original-smithay-clipboard/src/lib.rs	2026-12-02 01:07:00.580224411 +0000
++++ ./smithay-clipboard/src/lib.rs	2026-12-02 01:07:00.584224636 +0000
 @@ -10,7 +10,6 @@
  
  use sctk::reexports::calloop::channel::{self, Sender};
@@ -29103,8 +29340,8 @@ diff -uraN original-smithay-clipboard/src/lib.rs ./smithay-clipboard/src/lib.rs
          Self { request_receiver, request_sender, clipboard_thread }
      }
 diff -uraN original-smithay-clipboard/src/state.rs ./smithay-clipboard/src/state.rs
---- original-smithay-clipboard/src/state.rs	2026-12-01 06:34:46.206573928 +0000
-+++ ./smithay-clipboard/src/state.rs	2026-12-01 06:34:46.210573997 +0000
+--- original-smithay-clipboard/src/state.rs	2026-12-02 01:07:00.580224411 +0000
++++ ./smithay-clipboard/src/state.rs	2026-12-02 01:07:00.584224636 +0000
 @@ -44,6 +44,7 @@
      pub data_device_manager_state: Option<DataDeviceManagerState>,
      pub reply_tx: Sender<Result<String>>,
@@ -29145,8 +29382,8 @@ diff -uraN original-smithay-clipboard/src/state.rs ./smithay-clipboard/src/state
              WlKeyboardEvent::Leave { .. } => {
                  seat_state.latest_serial = 0;
 diff -uraN original-smithay-clipboard/src/worker.rs ./smithay-clipboard/src/worker.rs
---- original-smithay-clipboard/src/worker.rs	2026-12-01 06:34:46.206573928 +0000
-+++ ./smithay-clipboard/src/worker.rs	2026-12-01 06:34:46.210573997 +0000
+--- original-smithay-clipboard/src/worker.rs	2026-12-02 01:07:00.580224411 +0000
++++ ./smithay-clipboard/src/worker.rs	2026-12-02 01:07:00.584224636 +0000
 @@ -1,26 +1,29 @@
 +use std::collections::VecDeque;
  use std::io::{Error, Result};
@@ -29356,7 +29593,7 @@ diff -uraN original-smithay-clipboard/src/worker.rs ./smithay-clipboard/src/work
      }
 diff -uraN original-softbuffer/Cargo.lock ./softbuffer/Cargo.lock
 --- original-softbuffer/Cargo.lock	1970-01-01 00:00:00.000000000 +0000
-+++ ./softbuffer/Cargo.lock	2026-12-01 06:34:57.482767355 +0000
++++ ./softbuffer/Cargo.lock	2026-12-02 01:07:16.405121785 +0000
 @@ -0,0 +1,2160 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
@@ -31519,8 +31756,8 @@ diff -uraN original-softbuffer/Cargo.lock ./softbuffer/Cargo.lock
 + "zune-core",
 +]
 diff -uraN original-softbuffer/Cargo.toml ./softbuffer/Cargo.toml
---- original-softbuffer/Cargo.toml	2026-12-01 06:34:57.478767287 +0000
-+++ ./softbuffer/Cargo.toml	2026-12-01 06:34:57.482767355 +0000
+--- original-softbuffer/Cargo.toml	2026-12-02 01:07:16.405121785 +0000
++++ ./softbuffer/Cargo.toml	2026-12-02 01:07:16.405121785 +0000
 @@ -11,23 +11,23 @@
  categories = ["game-development", "graphics", "gui", "multimedia", "rendering"]
  exclude = ["examples"]
@@ -31580,8 +31817,8 @@ diff -uraN original-softbuffer/Cargo.toml ./softbuffer/Cargo.toml
  # Run with `cargo apk r --example winit_android`
  name = "winit_android"
 diff -uraN original-softbuffer/src/backends/wayland/mod.rs ./softbuffer/src/backends/wayland/mod.rs
---- original-softbuffer/src/backends/wayland/mod.rs	2026-12-01 06:34:57.478767287 +0000
-+++ ./softbuffer/src/backends/wayland/mod.rs	2026-12-01 06:34:57.482767355 +0000
+--- original-softbuffer/src/backends/wayland/mod.rs	2026-12-02 01:07:16.405121785 +0000
++++ ./softbuffer/src/backends/wayland/mod.rs	2026-12-02 01:07:16.405121785 +0000
 @@ -9,7 +9,6 @@
      sync::{Arc, Mutex},
  };
@@ -31678,9 +31915,106 @@ diff -uraN original-softbuffer/src/backends/wayland/mod.rs ./softbuffer/src/back
              }
  
              // Resize, if buffer isn't large enough
+diff -uraN original-sysinfo/.gitignore ./sysinfo/.gitignore
+--- original-sysinfo/.gitignore	2026-12-02 01:07:28.709826863 +0000
++++ ./sysinfo/.gitignore	1970-01-01 00:00:00.000000000 +0000
+@@ -1,51 +0,0 @@
+-
+-# Created by https://www.toptal.com/developers/gitignore/api/osx,rust
+-
+-### OSX ###
+-*.DS_Store
+-.AppleDouble
+-.LSOverride
+-
+-# Icon must end with two \r
+-Icon
+-
+-
+-# Thumbnails
+-._*
+-
+-# Files that might appear in the root of a volume
+-.DocumentRevisions-V100
+-.fseventsd
+-.Spotlight-V100
+-.TemporaryItems
+-.Trashes
+-.VolumeIcon.icns
+-.com.apple.timemachine.donotpresent
+-
+-# Directories potentially created on remote AFP share
+-.AppleDB
+-.AppleDesktop
+-Network Trash Folder
+-Temporary Items
+-.apdisk
+-
+-### Rust ###
+-# Generated by Cargo
+-# will have compiled files and executables
+-/target/
+-examples/target
+-test-unknown/target
+-test-unknown/pkg
+-
+-# Remove Cargo.lock from gitignore if creating an executable, leave it for libraries
+-# More information here http://doc.crates.io/guide.html#cargotoml-vs-cargolock
+-Cargo.lock
+-
+-# These are backup files generated by rustfmt
+-**/*.rs.bk
+-rusty-tags.vi
+-tags
+-
+-**.o
+-simple
+-.idea/
+diff -uraN original-sysinfo/src/unix/apple/macos/mod.rs ./sysinfo/src/unix/apple/macos/mod.rs
+--- original-sysinfo/src/unix/apple/macos/mod.rs	2026-12-02 01:07:28.709826863 +0000
++++ ./sysinfo/src/unix/apple/macos/mod.rs	2026-12-02 01:07:28.713827093 +0000
+@@ -34,7 +34,16 @@
+         pub mod disk;
+     }
+ 
+-    if #[cfg(feature = "apple-sandbox")] {
++    // Patched for Collective Toolbox (under this file's existing MIT license):
++    // use app_store component stub on PowerPC Mac OS X.
++    if #[cfg(any(
++        feature = "apple-sandbox",
++        not(any(
++            target_arch = "x86",
++            target_arch = "x86_64",
++            target_arch = "aarch64"
++        ))
++    ))] {
+         #[cfg(feature = "component")]
+         pub use crate::sys::app_store::component;
+     } else if #[cfg(feature = "component")] {
+diff -uraN original-sysinfo/src/unix/apple/mod.rs ./sysinfo/src/unix/apple/mod.rs
+--- original-sysinfo/src/unix/apple/mod.rs	2026-12-02 01:07:28.709826863 +0000
++++ ./sysinfo/src/unix/apple/mod.rs	2026-12-02 01:07:28.713827093 +0000
+@@ -1,6 +1,16 @@
+ // Take a look at the license at the top of the repository in the LICENSE file.
+ 
+-#[cfg(any(target_os = "ios", feature = "apple-sandbox"))]
++// Patched for Collective Toolbox (under this file's existing MIT license):
++// use app_store component stub on PowerPC Mac OS X where Intel SMC / arm64 IOHID do not exist.
++#[cfg(any(
++    target_os = "ios",
++    feature = "apple-sandbox",
++    not(any(
++        target_arch = "x86",
++        target_arch = "x86_64",
++        target_arch = "aarch64"
++    ))
++))]
+ pub(crate) mod app_store;
+ 
+ mod ffi;
 diff -uraN original-tantivy/Cargo.lock ./tantivy/Cargo.lock
 --- original-tantivy/Cargo.lock	1970-01-01 00:00:00.000000000 +0000
-+++ ./tantivy/Cargo.lock	2026-12-01 06:35:08.934963772 +0000
++++ ./tantivy/Cargo.lock	2026-12-02 01:07:41.486565081 +0000
 @@ -0,0 +1,2377 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
@@ -34060,8 +34394,8 @@ diff -uraN original-tantivy/Cargo.lock ./tantivy/Cargo.lock
 + "pkg-config",
 +]
 diff -uraN original-tantivy/Cargo.toml ./tantivy/Cargo.toml
---- original-tantivy/Cargo.toml	2026-12-01 06:35:08.890963017 +0000
-+++ ./tantivy/Cargo.toml	2026-12-01 06:35:08.934963772 +0000
+--- original-tantivy/Cargo.toml	2026-12-02 01:07:41.470564153 +0000
++++ ./tantivy/Cargo.toml	2026-12-02 01:07:41.486565081 +0000
 @@ -48,7 +48,6 @@
      "mmap",
      "stopwords",
@@ -34089,14 +34423,14 @@ diff -uraN original-tantivy/Cargo.toml ./tantivy/Cargo.toml
  default-features = false
  
 diff -uraN original-tinywasm/.cargo-checksum.json ./tinywasm/.cargo-checksum.json
---- original-tinywasm/.cargo-checksum.json	2026-12-01 06:35:22.247192053 +0000
+--- original-tinywasm/.cargo-checksum.json	2026-12-02 01:07:54.867344212 +0000
 +++ ./tinywasm/.cargo-checksum.json	1970-01-01 00:00:00.000000000 +0000
 @@ -1 +0,0 @@
 -{"files":{".cargo_vcs_info.json":"47410f06607e52df8065b5c3717fd1cdf75d47cf6169177e0668c3de0db69189","Cargo.toml":"e12c67dae1635863bacdbebca23732f67f1bf2b835a5e0ba3ce76f8e462254d7","Cargo.toml.orig":"2891cba366cd71a917cca5fda5d435608e7575501f377dc855e5a234ba7bd98c","README.md":"c871246f50e81d388c711467b467c6c1cfdd9f094d8ffcd463961f4c126eb2ff","benches/argon2id.rs":"5d46196b686f5c9044dff61d56a57b03c67229c5afd4c2c676e9335650d04423","benches/fibonacci.rs":"5cc4edf040fe7f7070f9da04e13fcdb52a80962b74a12509fa2d3ff628f818ec","benches/tinywasm.rs":"812fabd0a05da4f797be84a3c3b3eeb2e2cd960b99692eb8b9e37f3499763293","src/error.rs":"acd7fe8244cf6bb0be79330533fcca18b3c8fc22f4af04fbceba744e9dfe4273","src/func.rs":"199aa21bb6e92ed7c8b5293031fef16ab2328e5ed13d77d78446ada26064be80","src/imports.rs":"93c838391f5f92c49d61332478d95379fed249499255d692ab28ee4e653c7451","src/instance.rs":"c7bda93965d1602efdd71e2e109fea4e23f75dd94f45088d533c893674fd28a0","src/interpreter/executor.rs":"110dc0617f254184d875ede9e188ccddcf4194ad45742c77e4cc47c06730e96d","src/interpreter/mod.rs":"c195a9f9066a7915112d87ab1e4e8bebf2f67599a246ff48258e7e4d2ba0f039","src/interpreter/no_std_floats.rs":"0c216f1a058888cde25253eea6d4fab9b928c61e74f7b6c53e802e3ea6a29802","src/interpreter/num_helpers.rs":"38d364c96521e2557e80b85e8efe54c482c1fb4805becffe83de0697fbae5411","src/interpreter/stack/block_stack.rs":"e3ca46a046d7b271f2fbb89d6212abf05b837ec806ba993fd2a007593e49f602","src/interpreter/stack/call_stack.rs":"d1995071be5a363021d95eb287360396b07ea1121ac93b1a0c6ed110eb8e8413","src/interpreter/stack/mod.rs":"3ad7b122df80057f24f2f94a77283f1a7b6781805549f850c1d1336abdb77d72","src/interpreter/stack/value_stack.rs":"6b67d79625380d46df20305c519a55a09cfefbad4cb4e504169f22ae36efa359","src/interpreter/values.rs":"adef99c0c6871984df3cd27ccbef0936a642791cebe5559832679614d6f25866","src/lib.rs":"413b8a182382dc5ccf3611475ff9a011896c938008de600eb92a8dea870aabea","src/module.rs":"ec522d5a36ee520b179c463a8b4341ed3db40e193c440437561e9b354a0a3117","src/reference.rs":"6302e22da91b8e11e156367829a3656b9ae3953dec7525a339c125c2aabd5c7b","src/std.rs":"c17165ec28a2a53995d3e0561c7c29739ef47ad94b70aabdaf1203b4d1f2897a","src/store/data.rs":"6b82c24310fb6c6b327c3d466404f1ff052e48b47ccd8e1977a473d21e28680a","src/store/element.rs":"67b2e192548445e2b7c846fcd068a8f6401ebef71f8894c591b0fb880e5dd323","src/store/function.rs":"3343f17214fd49da605068b644faf30c3216d13b11cb292841e19bd124a6042c","src/store/global.rs":"61dc59035e02adcd63afbbd611ad8ef2741171aa50dc3a9f5d7969adda4b6a85","src/store/memory.rs":"e4b5ed514da173b1884e2649f007937e01a8c5d988b6190e48d6893baeb4205f","src/store/mod.rs":"cd95a3fe12cde9f362e1a79c6871ce5020441e427d78d74f0a3223219b193495","src/store/table.rs":"e2c29f78afe35a16a533dfe334c0c613b95d0097604dccb7e61742692e164b60","tests/generated/wasm-1.csv":"16b2507603d9dfb455931d9dbf6581d010055d368508799b91c97dd5ac2f8bbb","tests/generated/wasm-2.csv":"853098dfa8cae35d7b8c355988be42f1352ced45ce1851156ed9118784c80965","tests/generated/wasm-extended-const.csv":"3897e2d7e34021ea5c722fe41bf7c7e68ab0e0ffdc77ae3b48809ecaf1f258c7","tests/generated/wasm-multi-memory.csv":"4b8b7cdc2d0d2fa009586d2d9c052b6935c3dbfa92ae1a37ee5c667e20668e80","tests/test-wasm-1.rs":"fcaa67d5cc10044b6346e5ad1996577898a7541d73910f74982603eff8acabf7","tests/test-wasm-2.rs":"cbac3959d2453823d8d4fd99becec362103f9c15849e08fb0b64327157948634","tests/test-wasm-annotations.rs":"3dbcb9249a9a48788c0296f47a6d758f599a2cb82e017b943fab06344a435a7f","tests/test-wasm-extended-const.rs":"8957fc69f92ac5a16eda8e4b45bb4c9f9e39fd8c87f555a331b55fced92c137e","tests/test-wasm-memory64.rs":"31ad6a3355a7a3aa8655ba2c51105f15b724fb9d6e6645da889da32a12aeb534","tests/test-wasm-multi-memory.rs":"83cd08ce11818fb8f5a548153393124e6640cbcd263ac25c4110cf6111491187","tests/test-wasm-simd.rs":"1fa918ee437a8d5a1292a01aa86a50f819263bb32db7f54a9802e7f2ce1199f5","tests/test-wast.rs":"42588b66da67bab5914017ffe41d88a43fedaef70dd7bbf7715d435c2b4b0754","tests/testsuite/indexmap.rs":"7383eba0f1dfaea4ee8ab2768b9a52b11fdcb811916dfe3e6da14e5c22394be3","tests/testsuite/mod.rs":"7241d03555ddc172ff58393bce10e682656885cd4f2e27f9932d33b9baf49dfe","tests/testsuite/run.rs":"26e785f3e319cd4a1c13c7c48d3d4d96c078b9f754bae3caf3c9b34de5505292","tests/testsuite/util.rs":"c3885509dc09df361019315fc274aa0da225577abbf8b939fa034fe79249b159"},"package":"b1a7e7ad5b05ca08236dde1fb2af95a30af146ac834ee79c1d07d38101293bdc"}
 \ No newline at end of file
 diff -uraN original-tinywasm/src/func.rs ./tinywasm/src/func.rs
---- original-tinywasm/src/func.rs	2026-12-01 06:35:22.247192053 +0000
-+++ ./tinywasm/src/func.rs	2026-12-01 06:35:22.251192121 +0000
+--- original-tinywasm/src/func.rs	2026-12-02 01:07:54.867344212 +0000
++++ ./tinywasm/src/func.rs	2026-12-02 01:07:54.871344445 +0000
 @@ -1,4 +1,5 @@
  use crate::interpreter::stack::{CallFrame, Stack};
 +use crate::interpreter::StackLocation;
@@ -34113,8 +34447,8 @@ diff -uraN original-tinywasm/src/func.rs ./tinywasm/src/func.rs
          // 7. Push the frame f to the call stack
          // & 8. Push the values to the stack (Not needed since the call frame owns the values)
 diff -uraN original-tinywasm/src/interpreter/executor.rs ./tinywasm/src/interpreter/executor.rs
---- original-tinywasm/src/interpreter/executor.rs	2026-12-01 06:35:22.247192053 +0000
-+++ ./tinywasm/src/interpreter/executor.rs	2026-12-01 06:35:22.251192121 +0000
+--- original-tinywasm/src/interpreter/executor.rs	2026-12-02 01:07:54.867344212 +0000
++++ ./tinywasm/src/interpreter/executor.rs	2026-12-02 01:07:54.871344445 +0000
 @@ -55,8 +55,10 @@
              Select128 => self.stack.values.select::<Value128>(),
              SelectRef => self.stack.values.select::<ValueRef>(),
@@ -34246,8 +34580,8 @@ diff -uraN original-tinywasm/src/interpreter/executor.rs ./tinywasm/src/interpre
          ControlFlow::Continue(())
      }
 diff -uraN original-tinywasm/src/interpreter/stack/call_stack.rs ./tinywasm/src/interpreter/stack/call_stack.rs
---- original-tinywasm/src/interpreter/stack/call_stack.rs	2026-12-01 06:35:22.247192053 +0000
-+++ ./tinywasm/src/interpreter/stack/call_stack.rs	2026-12-01 06:35:22.255192189 +0000
+--- original-tinywasm/src/interpreter/stack/call_stack.rs	2026-12-02 01:07:54.867344212 +0000
++++ ./tinywasm/src/interpreter/stack/call_stack.rs	2026-12-02 01:07:54.871344445 +0000
 @@ -7,7 +7,7 @@
  
  use alloc::boxed::Box;
@@ -34311,8 +34645,8 @@ diff -uraN original-tinywasm/src/interpreter/stack/call_stack.rs ./tinywasm/src/
  
      #[inline(always)]
 diff -uraN original-tinywasm/src/interpreter/stack/value_stack.rs ./tinywasm/src/interpreter/stack/value_stack.rs
---- original-tinywasm/src/interpreter/stack/value_stack.rs	2026-12-01 06:35:22.247192053 +0000
-+++ ./tinywasm/src/interpreter/stack/value_stack.rs	2026-12-01 06:35:22.255192189 +0000
+--- original-tinywasm/src/interpreter/stack/value_stack.rs	2026-12-02 01:07:54.867344212 +0000
++++ ./tinywasm/src/interpreter/stack/value_stack.rs	2026-12-02 01:07:54.871344445 +0000
 @@ -139,7 +139,7 @@
          #[inline(always)]
          fn truncate_keep<T: Copy + Default>(data: &mut Vec<T>, n: u32, end_keep: u32) {
@@ -34323,8 +34657,8 @@ diff -uraN original-tinywasm/src/interpreter/stack/value_stack.rs ./tinywasm/src
              }
              data.drain((n as usize)..(len - end_keep) as usize);
 diff -uraN original-tinywasm/src/interpreter/values.rs ./tinywasm/src/interpreter/values.rs
---- original-tinywasm/src/interpreter/values.rs	2026-12-01 06:35:22.247192053 +0000
-+++ ./tinywasm/src/interpreter/values.rs	2026-12-01 06:35:22.255192189 +0000
+--- original-tinywasm/src/interpreter/values.rs	2026-12-02 01:07:54.867344212 +0000
++++ ./tinywasm/src/interpreter/values.rs	2026-12-02 01:07:54.871344445 +0000
 @@ -1,5 +1,5 @@
  use crate::Result;
 -use tinywasm_types::{LocalAddr, ValType, WasmValue};
@@ -34356,7 +34690,7 @@ diff -uraN original-tinywasm/src/interpreter/values.rs ./tinywasm/src/interprete
          match value {
 diff -uraN original-tiny-xlib/Cargo.lock ./tiny-xlib/Cargo.lock
 --- original-tiny-xlib/Cargo.lock	1970-01-01 00:00:00.000000000 +0000
-+++ ./tiny-xlib/Cargo.lock	2026-12-01 06:35:34.891408842 +0000
++++ ./tiny-xlib/Cargo.lock	2026-12-02 01:08:08.156123482 +0000
 @@ -0,0 +1,481 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
@@ -34840,8 +35174,8 @@ diff -uraN original-tiny-xlib/Cargo.lock ./tiny-xlib/Cargo.lock
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +checksum = "e63e71c4b8bd9ffec2c963173a4dc4cbde9ee96961d4fcb4429db9929b606c34"
 diff -uraN original-tiny-xlib/Cargo.toml ./tiny-xlib/Cargo.toml
---- original-tiny-xlib/Cargo.toml	2026-12-01 06:35:34.883408705 +0000
-+++ ./tiny-xlib/Cargo.toml	2026-12-01 06:35:34.891408842 +0000
+--- original-tiny-xlib/Cargo.toml	2026-12-02 01:08:08.156123482 +0000
++++ ./tiny-xlib/Cargo.toml	2026-12-02 01:08:08.156123482 +0000
 @@ -31,6 +31,7 @@
  [features]
  default = ["tracing"]
@@ -34864,8 +35198,8 @@ diff -uraN original-tiny-xlib/Cargo.toml ./tiny-xlib/Cargo.toml
  [dependencies.as-raw-xcb-connection]
  version = "1.0.0"
 diff -uraN original-tiny-xlib/src/lib.rs ./tiny-xlib/src/lib.rs
---- original-tiny-xlib/src/lib.rs	2026-12-01 06:35:34.883408705 +0000
-+++ ./tiny-xlib/src/lib.rs	2026-12-01 06:35:34.887408774 +0000
+--- original-tiny-xlib/src/lib.rs	2026-12-02 01:08:08.152123247 +0000
++++ ./tiny-xlib/src/lib.rs	2026-12-02 01:08:08.156123482 +0000
 @@ -130,7 +130,7 @@
  use std::mem::{self, ManuallyDrop};
  use std::os::raw::{c_int, c_void};
@@ -35023,8 +35357,8 @@ diff -uraN original-tiny-xlib/src/lib.rs ./tiny-xlib/src/lib.rs
      // Insert the handler into the list.
      let mut handlers = lock!(ERROR_HANDLERS);
 diff -uraN original-turso_sdk_kit/Cargo.toml ./turso_sdk_kit/Cargo.toml
---- original-turso_sdk_kit/Cargo.toml	2026-12-01 06:35:46.771612501 +0000
-+++ ./turso_sdk_kit/Cargo.toml	2026-12-01 06:35:46.775612570 +0000
+--- original-turso_sdk_kit/Cargo.toml	2026-12-02 01:08:21.376903663 +0000
++++ ./turso_sdk_kit/Cargo.toml	2026-12-02 01:08:21.376903663 +0000
 @@ -33,6 +33,7 @@
  encryption = ["turso_core/encryption"]
  fts = ["turso_core/fts"]
@@ -35042,8 +35376,8 @@ diff -uraN original-turso_sdk_kit/Cargo.toml ./turso_sdk_kit/Cargo.toml
  ]
  
 diff -uraN original-turso_sdk_kit/src/rsapi.rs ./turso_sdk_kit/src/rsapi.rs
---- original-turso_sdk_kit/src/rsapi.rs	2026-12-01 06:35:46.771612501 +0000
-+++ ./turso_sdk_kit/src/rsapi.rs	2026-12-01 06:35:46.775612570 +0000
+--- original-turso_sdk_kit/src/rsapi.rs	2026-12-02 01:08:21.376903663 +0000
++++ ./turso_sdk_kit/src/rsapi.rs	2026-12-02 01:08:21.376903663 +0000
 @@ -584,7 +584,7 @@
                          })?)
                      }
@@ -35067,7 +35401,7 @@ diff -uraN original-turso_sdk_kit/src/rsapi.rs ./turso_sdk_kit/src/rsapi.rs
                  }
                  #[cfg(any(not(target_os = "windows"), miri))]
 diff -uraN original-undici/lib/llhttp/constants.d.ts ./undici/lib/llhttp/constants.d.ts
---- original-undici/lib/llhttp/constants.d.ts	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/constants.d.ts	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/constants.d.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,195 +0,0 @@
 -export type IntDict = Record<string, number>;
@@ -35266,7 +35600,7 @@ diff -uraN original-undici/lib/llhttp/constants.d.ts ./undici/lib/llhttp/constan
 -};
 -export default _default;
 diff -uraN original-undici/lib/llhttp/constants.js ./undici/lib/llhttp/constants.js
---- original-undici/lib/llhttp/constants.js	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/constants.js	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/constants.js	1970-01-01 00:00:00.000000000 +0000
 @@ -1,531 +0,0 @@
 -"use strict";
@@ -35801,7 +36135,7 @@ diff -uraN original-undici/lib/llhttp/constants.js ./undici/lib/llhttp/constants
 -    STATUSES_HTTP: exports.STATUSES_HTTP,
 -};
 diff -uraN original-undici/lib/llhttp/llhttp_simd.wasm ./undici/lib/llhttp/llhttp_simd.wasm
---- original-undici/lib/llhttp/llhttp_simd.wasm	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/llhttp_simd.wasm	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/llhttp_simd.wasm	1970-01-01 00:00:00.000000000 +0000
 @@ -1,139 +0,0 @@
 - asm   '``` ` ``  ` Àenvwasm_on_headers_complete envwasm_on_message_begin  envwasm_on_url envwasm_on_status envwasm_on_header_field envwasm_on_header_value envwasm_on_body envwasm_on_message_complete  54                    p A¿Ÿ≈(memory _initialize __indirect_function_table llhttp_init 	llhttp_should_keep_alive 7llhttp_alloc malloc 9llhttp_free free llhttp_get_type llhttp_get_http_major llhttp_get_http_minor llhttp_get_method llhttp_get_status_code llhttp_get_upgrade llhttp_reset llhttp_execute llhttp_settings_init llhttp_finish llhttp_pause llhttp_resume llhttp_resume_after_upgrade llhttp_get_errno llhttp_get_error_reason llhttp_set_error_reason llhttp_get_error_pos llhttp_errno_name llhttp_method_name llhttp_status_name  llhttp_set_lenient_headers !!llhttp_set_lenient_chunked_length "llhttp_set_lenient_keep_alive #$llhttp_set_lenient_transfer_encoding $llhttp_set_lenient_version %#llhttp_set_lenient_data_after_close &'llhttp_set_lenient_optional_lf_after_cr ',llhttp_set_lenient_optional_crlf_after_chunk ((llhttp_set_lenient_optional_cr_before_lf )*llhttp_set_lenient_spaces_after_chunk_size *llhttp_message_needs_eof 6	 A
@@ -35945,7 +36279,7 @@ diff -uraN original-undici/lib/llhttp/llhttp_simd.wasm ./undici/lib/llhttp/llhtt
 - A©»   A¿» _ A©    A¿  _ A©Ã    A¡Ã ^   A©Œ   A¿Œ _           A©–   A¿–  A⁄– A             A©“   A¿“  A “      A·“ :       A†‘ ùNOUNCEECKOUTNECTETECRIBELUSHETEADSEARCHRGECTIVITYLENDARVEOTIFYPTIONSCHSEAYSTATCHGEUERYORDIRECTORTRCHPARAMETERURCEBSCRIBEARDOWNACEINDNKCKUBSCRIBETTPCETSPADTP/
 \ No newline at end of file
 diff -uraN original-undici/lib/llhttp/llhttp_simd-wasm.js ./undici/lib/llhttp/llhttp_simd-wasm.js
---- original-undici/lib/llhttp/llhttp_simd-wasm.js	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/llhttp_simd-wasm.js	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/llhttp_simd-wasm.js	1970-01-01 00:00:00.000000000 +0000
 @@ -1,15 +0,0 @@
 -'use strict'
@@ -35964,7 +36298,7 @@ diff -uraN original-undici/lib/llhttp/llhttp_simd-wasm.js ./undici/lib/llhttp/ll
 -  }
 -})
 diff -uraN original-undici/lib/llhttp/llhttp.wasm ./undici/lib/llhttp/llhttp.wasm
---- original-undici/lib/llhttp/llhttp.wasm	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/llhttp.wasm	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/llhttp.wasm	1970-01-01 00:00:00.000000000 +0000
 @@ -1,139 +0,0 @@
 - asm   '``` ` ``  ` Àenvwasm_on_headers_complete envwasm_on_message_begin  envwasm_on_url envwasm_on_status envwasm_on_header_field envwasm_on_header_value envwasm_on_body envwasm_on_message_complete  54                    p A¿Ÿ≈(memory _initialize __indirect_function_table llhttp_init 	llhttp_should_keep_alive 7llhttp_alloc malloc 9llhttp_free free llhttp_get_type llhttp_get_http_major llhttp_get_http_minor llhttp_get_method llhttp_get_status_code llhttp_get_upgrade llhttp_reset llhttp_execute llhttp_settings_init llhttp_finish llhttp_pause llhttp_resume llhttp_resume_after_upgrade llhttp_get_errno llhttp_get_error_reason llhttp_set_error_reason llhttp_get_error_pos llhttp_errno_name llhttp_method_name llhttp_status_name  llhttp_set_lenient_headers !!llhttp_set_lenient_chunked_length "llhttp_set_lenient_keep_alive #$llhttp_set_lenient_transfer_encoding $llhttp_set_lenient_version %#llhttp_set_lenient_data_after_close &'llhttp_set_lenient_optional_lf_after_cr ',llhttp_set_lenient_optional_crlf_after_chunk ((llhttp_set_lenient_optional_cr_before_lf )*llhttp_set_lenient_spaces_after_chunk_size *llhttp_message_needs_eof 6	 A
@@ -36108,7 +36442,7 @@ diff -uraN original-undici/lib/llhttp/llhttp.wasm ./undici/lib/llhttp/llhttp.was
 - A©»   A¿» _ A©    A¿  _ A©Ã    A¡Ã ^   A©Œ   A¿Œ _           A©–   A¿–  A⁄– A             A©“   A¿“  A “      A·“ :       A†‘ ùNOUNCEECKOUTNECTETECRIBELUSHETEADSEARCHRGECTIVITYLENDARVEOTIFYPTIONSCHSEAYSTATCHGEUERYORDIRECTORTRCHPARAMETERURCEBSCRIBEARDOWNACEINDNKCKUBSCRIBETTPCETSPADTP/
 \ No newline at end of file
 diff -uraN original-undici/lib/llhttp/llhttp-wasm.js ./undici/lib/llhttp/llhttp-wasm.js
---- original-undici/lib/llhttp/llhttp-wasm.js	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/llhttp-wasm.js	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/llhttp-wasm.js	1970-01-01 00:00:00.000000000 +0000
 @@ -1,15 +0,0 @@
 -'use strict'
@@ -36127,13 +36461,13 @@ diff -uraN original-undici/lib/llhttp/llhttp-wasm.js ./undici/lib/llhttp/llhttp-
 -  }
 -})
 diff -uraN original-undici/lib/llhttp/utils.d.ts ./undici/lib/llhttp/utils.d.ts
---- original-undici/lib/llhttp/utils.d.ts	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/utils.d.ts	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/utils.d.ts	1970-01-01 00:00:00.000000000 +0000
 @@ -1,2 +0,0 @@
 -import type { IntDict } from './constants';
 -export declare function enumToMap(obj: IntDict, filter?: readonly number[], exceptions?: readonly number[]): IntDict;
 diff -uraN original-undici/lib/llhttp/utils.js ./undici/lib/llhttp/utils.js
---- original-undici/lib/llhttp/utils.js	2026-12-01 06:35:59.115824083 +0000
+--- original-undici/lib/llhttp/utils.js	2026-12-02 01:08:34.741696812 +0000
 +++ ./undici/lib/llhttp/utils.js	1970-01-01 00:00:00.000000000 +0000
 @@ -1,12 +0,0 @@
 -"use strict";
@@ -36149,8 +36483,8 @@ diff -uraN original-undici/lib/llhttp/utils.js ./undici/lib/llhttp/utils.js
 -    }));
 -}
 diff -uraN original-v86/bios/fetch-and-build-seabios.sh ./v86/bios/fetch-and-build-seabios.sh
---- original-v86/bios/fetch-and-build-seabios.sh	2026-12-01 06:36:13.584072031 +0000
-+++ ./v86/bios/fetch-and-build-seabios.sh	2026-12-01 06:36:13.636072923 +0000
+--- original-v86/bios/fetch-and-build-seabios.sh	2026-12-02 01:08:49.614584205 +0000
++++ ./v86/bios/fetch-and-build-seabios.sh	2026-12-02 01:08:49.654586597 +0000
 @@ -1,13 +1,48 @@
 -set -e
 -git clone https://git.seabios.org/seabios.git || true
@@ -36215,7 +36549,7 @@ diff -uraN original-v86/bios/fetch-and-build-seabios.sh ./v86/bios/fetch-and-bui
 +fi
 diff -uraN original-v86/Cargo.lock ./v86/Cargo.lock
 --- original-v86/Cargo.lock	1970-01-01 00:00:00.000000000 +0000
-+++ ./v86/Cargo.lock	2026-12-01 06:36:13.636072923 +0000
++++ ./v86/Cargo.lock	2026-12-02 01:08:49.654586597 +0000
 @@ -0,0 +1,7 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
@@ -36225,7 +36559,7 @@ diff -uraN original-v86/Cargo.lock ./v86/Cargo.lock
 +name = "v86"
 +version = "0.1.0"
 diff -uraN original-v86/.gitignore ./v86/.gitignore
---- original-v86/.gitignore	2026-12-01 06:36:13.604072374 +0000
+--- original-v86/.gitignore	2026-12-02 01:08:49.638585641 +0000
 +++ ./v86/.gitignore	1970-01-01 00:00:00.000000000 +0000
 @@ -1,29 +0,0 @@
 -*.swp
@@ -36258,8 +36592,8 @@ diff -uraN original-v86/.gitignore ./v86/.gitignore
 -bench-results
 -.devcontainer/devcontainer-lock.json
 diff -uraN original-v86/lib/filesystem.js ./v86/lib/filesystem.js
---- original-v86/lib/filesystem.js	2026-12-01 06:36:13.588072100 +0000
-+++ ./v86/lib/filesystem.js	2026-12-01 06:36:13.632072854 +0000
+--- original-v86/lib/filesystem.js	2026-12-02 01:08:49.618584444 +0000
++++ ./v86/lib/filesystem.js	2026-12-02 01:08:49.654586597 +0000
 @@ -1154,7 +1154,9 @@
  };
  
@@ -36272,8 +36606,8 @@ diff -uraN original-v86/lib/filesystem.js ./v86/lib/filesystem.js
      var walk = path.split("/");
      if(walk.length > 0 && walk[walk.length - 1].length === 0) walk.pop();
 diff -uraN original-v86/Makefile ./v86/Makefile
---- original-v86/Makefile	2026-12-01 06:36:13.604072374 +0000
-+++ ./v86/Makefile	2026-12-01 06:36:13.636072923 +0000
+--- original-v86/Makefile	2026-12-02 01:08:49.638585641 +0000
++++ ./v86/Makefile	2026-12-02 01:08:49.654586597 +0000
 @@ -192,19 +192,19 @@
  	ls -lh build/libv86-debug.mjs
  
@@ -36302,7 +36636,7 @@ diff -uraN original-v86/Makefile ./v86/Makefile
  	mkdir -p build/
 diff -uraN original-v86/.no-gitignore ./v86/.no-gitignore
 --- original-v86/.no-gitignore	1970-01-01 00:00:00.000000000 +0000
-+++ ./v86/.no-gitignore	2026-12-01 06:36:13.636072923 +0000
++++ ./v86/.no-gitignore	2026-12-02 01:08:49.654586597 +0000
 @@ -0,0 +1,29 @@
 +*.swp
 +*.swo
@@ -36334,8 +36668,8 @@ diff -uraN original-v86/.no-gitignore ./v86/.no-gitignore
 +bench-results
 +.devcontainer/devcontainer-lock.json
 diff -uraN original-v86/src/browser/filestorage.js ./v86/src/browser/filestorage.js
---- original-v86/src/browser/filestorage.js	2026-12-01 06:36:13.588072100 +0000
-+++ ./v86/src/browser/filestorage.js	2026-12-01 06:36:13.628072786 +0000
+--- original-v86/src/browser/filestorage.js	2026-12-02 01:08:49.618584444 +0000
++++ ./v86/src/browser/filestorage.js	2026-12-02 01:08:49.650586358 +0000
 @@ -107,10 +107,12 @@
   */
  ServerFileStorageWrapper.prototype.load_from_server = function(sha256sum, file_size)
@@ -36350,8 +36684,8 @@ diff -uraN original-v86/src/browser/filestorage.js ./v86/src/browser/filestorage
              if(sha256sum.endsWith(".zst"))
              {
 diff -uraN original-v86/src/browser/starter.js ./v86/src/browser/starter.js
---- original-v86/src/browser/starter.js	2026-12-01 06:36:13.588072100 +0000
-+++ ./v86/src/browser/starter.js	2026-12-01 06:36:13.628072786 +0000
+--- original-v86/src/browser/starter.js	2026-12-02 01:08:49.618584444 +0000
++++ ./v86/src/browser/starter.js	2026-12-02 01:08:49.650586358 +0000
 @@ -534,6 +534,7 @@
          }
  
@@ -36474,8 +36808,8 @@ diff -uraN original-v86/src/browser/starter.js ./v86/src/browser/starter.js
  
      return { initrd_path, bzimage_path };
 diff -uraN original-v86/src/lib.js ./v86/src/lib.js
---- original-v86/src/lib.js	2026-12-01 06:36:13.592072169 +0000
-+++ ./v86/src/lib.js	2026-12-01 06:36:13.632072854 +0000
+--- original-v86/src/lib.js	2026-12-02 01:08:49.622584683 +0000
++++ ./v86/src/lib.js	2026-12-02 01:08:49.654586597 +0000
 @@ -672,8 +672,9 @@
                          retry();
                      }
@@ -36488,8 +36822,8 @@ diff -uraN original-v86/src/lib.js ./v86/src/lib.js
                      {
                          const enc = http.getResponseHeader("Content-Encoding");
 diff -uraN original-v86/src/ne2k.js ./v86/src/ne2k.js
---- original-v86/src/ne2k.js	2026-12-01 06:36:13.592072169 +0000
-+++ ./v86/src/ne2k.js	2026-12-01 06:36:13.632072854 +0000
+--- original-v86/src/ne2k.js	2026-12-02 01:08:49.622584683 +0000
++++ ./v86/src/ne2k.js	2026-12-02 01:08:49.654586597 +0000
 @@ -1091,6 +1091,7 @@
  
  Ne2k.prototype.set_state = function(state)
@@ -36499,7 +36833,7 @@ diff -uraN original-v86/src/ne2k.js ./v86/src/ne2k.js
      this.imr = state[1];
      this.cr = state[2];
 diff -uraN original-v86/src/rust/gen/mod.rs ./v86/src/rust/gen/mod.rs
---- original-v86/src/rust/gen/mod.rs	2026-12-01 06:36:13.588072100 +0000
+--- original-v86/src/rust/gen/mod.rs	2026-12-02 01:08:49.618584444 +0000
 +++ ./v86/src/rust/gen/mod.rs	1970-01-01 00:00:00.000000000 +0000
 @@ -1,14 +0,0 @@
 -#[rustfmt::skip]
@@ -36517,8 +36851,8 @@ diff -uraN original-v86/src/rust/gen/mod.rs ./v86/src/rust/gen/mod.rs
 -#[rustfmt::skip]
 -pub mod analyzer0f;
 diff -uraN original-v86/src/vga.js ./v86/src/vga.js
---- original-v86/src/vga.js	2026-12-01 06:36:13.592072169 +0000
-+++ ./v86/src/vga.js	2026-12-01 06:36:13.632072854 +0000
+--- original-v86/src/vga.js	2026-12-02 01:08:49.622584683 +0000
++++ ./v86/src/vga.js	2026-12-02 01:08:49.654586597 +0000
 @@ -2546,11 +2546,17 @@
              max_y = (((this.cpu.svga_dirty_bitmap_max_offset[0] / bytes_per_pixel | 0) - this.svga_offset) / this.svga_width | 0) + 1;
          }
@@ -36541,8 +36875,8 @@ diff -uraN original-v86/src/vga.js ./v86/src/vga.js
                  image_data: this.image_data,
                  screen_x: 0, screen_y: min_y,
 diff -uraN original-v86/src/virtio_net.js ./v86/src/virtio_net.js
---- original-v86/src/virtio_net.js	2026-12-01 06:36:13.592072169 +0000
-+++ ./v86/src/virtio_net.js	2026-12-01 06:36:13.632072854 +0000
+--- original-v86/src/virtio_net.js	2026-12-02 01:08:49.622584683 +0000
++++ ./v86/src/virtio_net.js	2026-12-02 01:08:49.654586597 +0000
 @@ -219,6 +219,7 @@
  
  VirtioNet.prototype.set_state = function(state)
@@ -36552,8 +36886,8 @@ diff -uraN original-v86/src/virtio_net.js ./v86/src/virtio_net.js
      this.id = state[1];
      if(this.preserve_mac_from_state_image)
 diff -uraN original-voprf/Cargo.toml ./voprf/Cargo.toml
---- original-voprf/Cargo.toml	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/Cargo.toml	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/Cargo.toml	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/Cargo.toml	2026-12-02 01:09:21.795463877 +0000
 @@ -35,9 +35,8 @@
  targets = []
  
@@ -36613,8 +36947,8 @@ diff -uraN original-voprf/Cargo.toml ./voprf/Cargo.toml
      "dep:curve25519-dalek",
      "generic-array/more_lengths",
 diff -uraN original-voprf/src/ciphersuite.rs ./voprf/src/ciphersuite.rs
---- original-voprf/src/ciphersuite.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/ciphersuite.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/ciphersuite.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/ciphersuite.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -10,6 +10,7 @@
  
  use digest::core_api::BlockSizeUser;
@@ -36633,7 +36967,7 @@ diff -uraN original-voprf/src/ciphersuite.rs ./voprf/src/ciphersuite.rs
      T: Group,
 diff -uraN original-voprf/src/group/expand_msg_xmd.rs ./voprf/src/group/expand_msg_xmd.rs
 --- original-voprf/src/group/expand_msg_xmd.rs	1970-01-01 00:00:00.000000000 +0000
-+++ ./voprf/src/group/expand_msg_xmd.rs	2026-12-01 06:36:44.924608987 +0000
++++ ./voprf/src/group/expand_msg_xmd.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -0,0 +1,133 @@
 +// Copyright (c) Meta Platforms, Inc. and affiliates.
 +//
@@ -36769,8 +37103,8 @@ diff -uraN original-voprf/src/group/expand_msg_xmd.rs ./voprf/src/group/expand_m
 +    Ok(())
 +}
 diff -uraN original-voprf/src/group/mod.rs ./voprf/src/group/mod.rs
---- original-voprf/src/group/mod.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/group/mod.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/group/mod.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/group/mod.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -8,8 +8,11 @@
  
  //! Defines the Group trait to specify the underlying prime order group
@@ -36784,8 +37118,8 @@ diff -uraN original-voprf/src/group/mod.rs ./voprf/src/group/mod.rs
  
  use core::ops::{Add, Mul, Sub};
 diff -uraN original-voprf/src/group/ristretto.rs ./voprf/src/group/ristretto.rs
---- original-voprf/src/group/ristretto.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/group/ristretto.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/group/ristretto.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/group/ristretto.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -12,7 +12,7 @@
  use curve25519_dalek::traits::Identity;
  use digest::core_api::BlockSizeUser;
@@ -36832,8 +37166,8 @@ diff -uraN original-voprf/src/group/ristretto.rs ./voprf/src/group/ristretto.rs
              if scalar != Scalar::ZERO {
                  break scalar;
 diff -uraN original-voprf/src/group/tests.rs ./voprf/src/group/tests.rs
---- original-voprf/src/group/tests.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/group/tests.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/group/tests.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/group/tests.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -15,10 +15,6 @@
  
  #[test]
@@ -36874,8 +37208,8 @@ diff -uraN original-voprf/src/group/tests.rs ./voprf/src/group/tests.rs
      Ok(())
  }
 diff -uraN original-voprf/src/oprf.rs ./voprf/src/oprf.rs
---- original-voprf/src/oprf.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/oprf.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/oprf.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/oprf.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -425,10 +425,6 @@
  
      #[test]
@@ -36941,8 +37275,8 @@ diff -uraN original-voprf/src/oprf.rs ./voprf/src/oprf.rs
          Ok(())
      }
 diff -uraN original-voprf/src/poprf.rs ./voprf/src/poprf.rs
---- original-voprf/src/poprf.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/poprf.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/poprf.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/poprf.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -965,10 +965,6 @@
  
      #[test]
@@ -37008,8 +37342,8 @@ diff -uraN original-voprf/src/poprf.rs ./voprf/src/poprf.rs
          Ok(())
      }
 diff -uraN original-voprf/src/serialization.rs ./voprf/src/serialization.rs
---- original-voprf/src/serialization.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/serialization.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/serialization.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/serialization.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -389,9 +389,12 @@
                  let _ = $item::<crate::Ristretto255>::deserialize(&$bytes[..]);
              }
@@ -37027,8 +37361,8 @@ diff -uraN original-voprf/src/serialization.rs ./voprf/src/serialization.rs
      }
  
 diff -uraN original-voprf/src/tests/test_cfrg_vectors.rs ./voprf/src/tests/test_cfrg_vectors.rs
---- original-voprf/src/tests/test_cfrg_vectors.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/tests/test_cfrg_vectors.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/tests/test_cfrg_vectors.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/tests/test_cfrg_vectors.rs	2026-12-02 01:09:21.795463877 +0000
 @@ -87,8 +87,11 @@
  
  #[test]
@@ -37212,8 +37546,8 @@ diff -uraN original-voprf/src/tests/test_cfrg_vectors.rs ./voprf/src/tests/test_
      Ok(())
  }
 diff -uraN original-voprf/src/voprf.rs ./voprf/src/voprf.rs
---- original-voprf/src/voprf.rs	2026-12-01 06:36:44.920608918 +0000
-+++ ./voprf/src/voprf.rs	2026-12-01 06:36:44.924608987 +0000
+--- original-voprf/src/voprf.rs	2026-12-02 01:09:21.795463877 +0000
++++ ./voprf/src/voprf.rs	2026-12-02 01:09:21.799463797 +0000
 @@ -834,10 +834,6 @@
  
      #[test]
@@ -37291,8 +37625,8 @@ diff -uraN original-voprf/src/voprf.rs ./voprf/src/voprf.rs
          Ok(())
      }
 diff -uraN original-warcat/Cargo.toml ./warcat/Cargo.toml
---- original-warcat/Cargo.toml	2026-12-01 06:37:00.264871743 +0000
-+++ ./warcat/Cargo.toml	2026-12-01 06:37:00.272871879 +0000
+--- original-warcat/Cargo.toml	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/Cargo.toml	2026-12-02 01:09:37.875177919 +0000
 @@ -1,5 +1,5 @@
 -[workspace]
 -members = ["xtask"]
@@ -37320,8 +37654,8 @@ diff -uraN original-warcat/Cargo.toml ./warcat/Cargo.toml
  [dev-dependencies]
  anyhow = "1.0.86"
 diff -uraN original-warcat/src/app/logging.rs ./warcat/src/app/logging.rs
---- original-warcat/src/app/logging.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/app/logging.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/app/logging.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/app/logging.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -98,8 +98,7 @@
      let sub = sub.with(file_sub.with_filter(level.as_level_filter()));
      let sub = sub.with(stderr_sub.with_filter(level.as_level_filter()));
@@ -37333,8 +37667,8 @@ diff -uraN original-warcat/src/app/logging.rs ./warcat/src/app/logging.rs
  
      Ok(())
 diff -uraN original-warcat/src/app/verify.rs ./warcat/src/app/verify.rs
---- original-warcat/src/app/verify.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/app/verify.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/app/verify.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/app/verify.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -1,4 +1,4 @@
 -use std::{cell::RefCell, process::ExitCode, rc::Rc};
 +use std::{cell::RefCell, rc::Rc};
@@ -37363,8 +37697,8 @@ diff -uraN original-warcat/src/app/verify.rs ./warcat/src/app/verify.rs
  
      Ok(exit_code)
 diff -uraN original-warcat/src/app.rs ./warcat/src/app.rs
---- original-warcat/src/app.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/app.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/app.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/app.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -5,7 +5,7 @@
  use self::arg::Args;
  use self::arg::Command;
@@ -37462,8 +37796,8 @@ diff -uraN original-warcat/src/app.rs ./warcat/src/app.rs
      };
  
 diff -uraN original-warcat/src/digest.rs ./warcat/src/digest.rs
---- original-warcat/src/digest.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/digest.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/digest.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/digest.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -218,7 +218,9 @@
              Self::Sha3_512(digest) => digest.update(data),
              Self::Blake2s(digest) => digest.update(data),
@@ -37485,8 +37819,8 @@ diff -uraN original-warcat/src/digest.rs ./warcat/src/digest.rs
      }
  
 diff -uraN original-warcat/src/error.rs ./warcat/src/error.rs
---- original-warcat/src/error.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/error.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/error.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/error.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -224,8 +224,8 @@
      }
  }
@@ -37499,8 +37833,8 @@ diff -uraN original-warcat/src/error.rs ./warcat/src/error.rs
      }
  }
 diff -uraN original-warcat/src/header/fields.rs ./warcat/src/header/fields.rs
---- original-warcat/src/header/fields.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/header/fields.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/header/fields.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/header/fields.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -1,6 +1,6 @@
  use std::{collections::HashMap, net::IpAddr, str::FromStr};
  
@@ -37531,8 +37865,8 @@ diff -uraN original-warcat/src/header/fields.rs ./warcat/src/header/fields.rs
  
      fn is_formatted_bad_spec_url<N: AsRef<str>>(&self, name: N) -> bool {
 diff -uraN original-warcat/src/header.rs ./warcat/src/header.rs
---- original-warcat/src/header.rs	2026-12-01 06:37:00.260871674 +0000
-+++ ./warcat/src/header.rs	2026-12-01 06:37:00.268871811 +0000
+--- original-warcat/src/header.rs	2026-12-02 01:09:37.867178044 +0000
++++ ./warcat/src/header.rs	2026-12-02 01:09:37.871177982 +0000
 @@ -1,7 +1,7 @@
  //! WARC headers
  use std::io::Write;
@@ -37561,8 +37895,8 @@ diff -uraN original-warcat/src/header.rs ./warcat/src/header.rs
  
          header
 diff -uraN original-wayland-scanner/Cargo.toml ./wayland-scanner/Cargo.toml
---- original-wayland-scanner/Cargo.toml	2026-12-01 06:37:17.021158704 +0000
-+++ ./wayland-scanner/Cargo.toml	2026-12-01 06:37:17.025158772 +0000
+--- original-wayland-scanner/Cargo.toml	2026-12-02 01:09:54.290957428 +0000
++++ ./wayland-scanner/Cargo.toml	2026-12-02 01:09:54.294957382 +0000
 @@ -51,7 +51,7 @@
  version = "1.0.11"
  
@@ -37573,8 +37907,8 @@ diff -uraN original-wayland-scanner/Cargo.toml ./wayland-scanner/Cargo.toml
  [dependencies.quote]
  version = "1.0"
 diff -uraN original-wayland-scanner/src/parse.rs ./wayland-scanner/src/parse.rs
---- original-wayland-scanner/src/parse.rs	2026-12-01 06:37:17.017158635 +0000
-+++ ./wayland-scanner/src/parse.rs	2026-12-01 06:37:17.025158772 +0000
+--- original-wayland-scanner/src/parse.rs	2026-12-02 01:09:54.290957428 +0000
++++ ./wayland-scanner/src/parse.rs	2026-12-02 01:09:54.294957382 +0000
 @@ -86,7 +86,7 @@
                                  Ok(Event::GeneralRef(byte_ref)) => {
                                      if let Ok(Some(c)) = byte_ref.resolve_char_ref() {
@@ -37585,8 +37919,8 @@ diff -uraN original-wayland-scanner/src/parse.rs ./wayland-scanner/src/parse.rs
                                              quick_xml::escape::resolve_xml_entity(&content)
                                          {
 diff -uraN original-winit/Cargo.toml ./winit/Cargo.toml
---- original-winit/Cargo.toml	2026-12-01 06:37:32.729427673 +0000
-+++ ./winit/Cargo.toml	2026-12-01 06:37:32.745427946 +0000
+--- original-winit/Cargo.toml	2026-12-02 01:10:10.794803973 +0000
++++ ./winit/Cargo.toml	2026-12-02 01:10:10.806803885 +0000
 @@ -10,10 +10,12 @@
  readme = "README.md"
  documentation = "https://docs.rs/winit"
@@ -37688,8 +38022,8 @@ diff -uraN original-winit/Cargo.toml ./winit/Cargo.toml
 +# serde = { version = "1", features = ["serde_derive"] }
 +# mint = "0.5.6"
 diff -uraN original-winit/src/platform_impl/linux/common/xkb/compose.rs ./winit/src/platform_impl/linux/common/xkb/compose.rs
---- original-winit/src/platform_impl/linux/common/xkb/compose.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/common/xkb/compose.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/common/xkb/compose.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/common/xkb/compose.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -6,20 +6,36 @@
  use std::os::unix::ffi::OsStringExt;
  use std::ptr::NonNull;
@@ -37914,8 +38248,8 @@ diff -uraN original-winit/src/platform_impl/linux/common/xkb/compose.rs ./winit/
      None,
  }
 diff -uraN original-winit/src/platform_impl/linux/common/xkb/keymap.rs ./winit/src/platform_impl/linux/common/xkb/keymap.rs
---- original-winit/src/platform_impl/linux/common/xkb/keymap.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/common/xkb/keymap.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/common/xkb/keymap.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/common/xkb/keymap.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -8,6 +8,8 @@
  use x11_dl::xlib_xcb::xcb_connection_t;
  #[cfg(wayland_platform)]
@@ -38103,8 +38437,8 @@ diff -uraN original-winit/src/platform_impl/linux/common/xkb/keymap.rs ./winit/s
  }
  
 diff -uraN original-winit/src/platform_impl/linux/common/xkb/mod.rs ./winit/src/platform_impl/linux/common/xkb/mod.rs
---- original-winit/src/platform_impl/linux/common/xkb/mod.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/common/xkb/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/common/xkb/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/common/xkb/mod.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -8,9 +8,11 @@
  #[cfg(wayland_platform)]
  use std::os::unix::io::OwnedFd;
@@ -38324,8 +38658,8 @@ diff -uraN original-winit/src/platform_impl/linux/common/xkb/mod.rs ./winit/src/
  }
  
 diff -uraN original-winit/src/platform_impl/linux/common/xkb/state.rs ./winit/src/platform_impl/linux/common/xkb/state.rs
---- original-winit/src/platform_impl/linux/common/xkb/state.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/common/xkb/state.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/common/xkb/state.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/common/xkb/state.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -6,6 +6,8 @@
  use smol_str::SmolStr;
  #[cfg(x11_platform)]
@@ -38596,8 +38930,8 @@ diff -uraN original-winit/src/platform_impl/linux/common/xkb/state.rs ./winit/sr
      }
  }
 diff -uraN original-winit/src/platform_impl/linux/mod.rs ./winit/src/platform_impl/linux/mod.rs
---- original-winit/src/platform_impl/linux/mod.rs	2026-12-01 06:37:32.725427604 +0000
-+++ ./winit/src/platform_impl/linux/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/mod.rs	2026-12-02 01:10:10.794803973 +0000
++++ ./winit/src/platform_impl/linux/mod.rs	2026-12-02 01:10:10.802803915 +0000
 @@ -982,10 +982,8 @@
  
              #[cfg(wayland_platform)]
@@ -38625,8 +38959,8 @@ diff -uraN original-winit/src/platform_impl/linux/mod.rs ./winit/src/platform_im
          }
      }
 diff -uraN original-winit/src/platform_impl/linux/wayland/event_loop/mod.rs ./winit/src/platform_impl/linux/wayland/event_loop/mod.rs
---- original-winit/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -696,10 +696,8 @@
      #[cfg(feature = "rwh_05")]
      #[inline]
@@ -38667,8 +39001,8 @@ diff -uraN original-winit/src/platform_impl/linux/wayland/event_loop/mod.rs ./wi
  
                      awakener.ping();
 diff -uraN original-winit/src/platform_impl/linux/wayland/mod.rs ./winit/src/platform_impl/linux/wayland/mod.rs
---- original-winit/src/platform_impl/linux/wayland/mod.rs	2026-12-01 06:37:32.725427604 +0000
-+++ ./winit/src/platform_impl/linux/wayland/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/wayland/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/wayland/mod.rs	2026-12-02 01:10:10.802803915 +0000
 @@ -1,6 +1,7 @@
  //! Winit's Wayland backend.
  
@@ -38689,8 +39023,8 @@ diff -uraN original-winit/src/platform_impl/linux/wayland/mod.rs ./winit/src/pla
  
  /// The default routine does floor, but we need round on Wayland.
 diff -uraN original-winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs ./winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs
---- original-winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -16,7 +16,7 @@
  use crate::event::{ElementState, WindowEvent};
  use crate::keyboard::ModifiersState;
@@ -38724,8 +39058,8 @@ diff -uraN original-winit/src/platform_impl/linux/wayland/seat/keyboard/mod.rs .
  }
  
 diff -uraN original-winit/src/platform_impl/linux/wayland/seat/mod.rs ./winit/src/platform_impl/linux/wayland/seat/mod.rs
---- original-winit/src/platform_impl/linux/wayland/seat/mod.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/wayland/seat/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/wayland/seat/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/wayland/seat/mod.rs	2026-12-02 01:10:10.798803944 +0000
 @@ -91,8 +91,16 @@
              },
              SeatCapability::Keyboard if seat_state.keyboard_state.is_none() => {
@@ -38746,8 +39080,8 @@ diff -uraN original-winit/src/platform_impl/linux/wayland/seat/mod.rs ./winit/sr
              SeatCapability::Pointer if seat_state.pointer.is_none() => {
                  let surface = self.compositor_state.create_surface(queue_handle);
 diff -uraN original-winit/src/platform_impl/linux/wayland/window/mod.rs ./winit/src/platform_impl/linux/wayland/window/mod.rs
---- original-winit/src/platform_impl/linux/wayland/window/mod.rs	2026-12-01 06:37:32.721427536 +0000
-+++ ./winit/src/platform_impl/linux/wayland/window/mod.rs	2026-12-01 06:37:32.741427878 +0000
+--- original-winit/src/platform_impl/linux/wayland/window/mod.rs	2026-12-02 01:10:10.790804003 +0000
++++ ./winit/src/platform_impl/linux/wayland/window/mod.rs	2026-12-02 01:10:10.802803915 +0000
 @@ -5,7 +5,6 @@
  use std::sync::atomic::{AtomicBool, Ordering};
  use std::sync::{Arc, Mutex};
@@ -38859,7 +39193,7 @@ diff -uraN original-winit/src/platform_impl/linux/wayland/window/mod.rs ./winit/
      #[inline]
 diff -uraN original-xkbcommon-rs/src/compose.rs ./xkbcommon-rs/src/compose.rs
 --- original-xkbcommon-rs/src/compose.rs	1970-01-01 00:00:00.000000000 +0000
-+++ ./xkbcommon-rs/src/compose.rs	2026-12-01 06:38:04.021963362 +0000
++++ ./xkbcommon-rs/src/compose.rs	2026-12-02 01:10:44.874685593 +0000
 @@ -0,0 +1,769 @@
 +// SPDX-License-Identifier for parts derived from libxkbcommon: X11
 +use std::collections::{BTreeMap, BTreeSet};
@@ -39632,8 +39966,8 @@ diff -uraN original-xkbcommon-rs/src/compose.rs ./xkbcommon-rs/src/compose.rs
 +*/
 \ No newline at end of file
 diff -uraN original-xkbcommon-rs/src/lib.rs ./xkbcommon-rs/src/lib.rs
---- original-xkbcommon-rs/src/lib.rs	2026-12-01 06:38:04.021963362 +0000
-+++ ./xkbcommon-rs/src/lib.rs	2026-12-01 06:38:04.021963362 +0000
+--- original-xkbcommon-rs/src/lib.rs	2026-12-02 01:10:44.874685593 +0000
++++ ./xkbcommon-rs/src/lib.rs	2026-12-02 01:10:44.878685594 +0000
 @@ -161,6 +161,7 @@
  mod keysyms;
  
@@ -39698,8 +40032,8 @@ diff -uraN original-xkbcommon-rs/src/lib.rs ./xkbcommon-rs/src/lib.rs
      pub use super::rust_xkbcommon::KeysymFlags;
  
 diff -uraN original-yaxi/Cargo.toml ./yaxi/Cargo.toml
---- original-yaxi/Cargo.toml	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/Cargo.toml	2026-12-01 06:38:19.698231662 +0000
+--- original-yaxi/Cargo.toml	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/Cargo.toml	2026-12-02 01:11:02.106718928 +0000
 @@ -33,7 +33,7 @@
      "os",
      "graphics",
@@ -39728,8 +40062,8 @@ diff -uraN original-yaxi/Cargo.toml ./yaxi/Cargo.toml
  version = "0.11"
  
 diff -uraN original-yaxi/src/clipboard/context.rs ./yaxi/src/clipboard/context.rs
---- original-yaxi/src/clipboard/context.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/clipboard/context.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/clipboard/context.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/clipboard/context.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -81,6 +81,7 @@
          selection: Atom,
          target: Atom,
@@ -39739,8 +40073,8 @@ diff -uraN original-yaxi/src/clipboard/context.rs ./yaxi/src/clipboard/context.r
              .window()
              .convert_selection(selection, target, self.handle.marker())?;
 diff -uraN original-yaxi/src/clipboard/event.rs ./yaxi/src/clipboard/event.rs
---- original-yaxi/src/clipboard/event.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/clipboard/event.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/clipboard/event.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/clipboard/event.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -576,8 +576,8 @@
          );
          let window = state.context.window_from_id(owner)?;
@@ -39834,8 +40168,8 @@ diff -uraN original-yaxi/src/clipboard/event.rs ./yaxi/src/clipboard/event.rs
  }
  
 diff -uraN original-yaxi/src/clipboard/mod.rs ./yaxi/src/clipboard/mod.rs
---- original-yaxi/src/clipboard/mod.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/clipboard/mod.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/clipboard/mod.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/clipboard/mod.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -262,6 +262,20 @@
          Ok(())
      }
@@ -39884,8 +40218,8 @@ diff -uraN original-yaxi/src/clipboard/mod.rs ./yaxi/src/clipboard/mod.rs
              }
          }
 diff -uraN original-yaxi/src/display/auth.rs ./yaxi/src/display/auth.rs
---- original-yaxi/src/display/auth.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/display/auth.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/display/auth.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/display/auth.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -1,60 +1,1149 @@
 -use super::{Error, Stream};
 +// SPDX-License-Identifier: (MIT OR Apache-2.0) AND X11 AND LicenseRef-X11-SupportingDoc
@@ -41074,8 +41408,8 @@ diff -uraN original-yaxi/src/display/auth.rs ./yaxi/src/display/auth.rs
 +    }
  }
 diff -uraN original-yaxi/src/display/mod.rs ./yaxi/src/display/mod.rs
---- original-yaxi/src/display/mod.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/display/mod.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/display/mod.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/display/mod.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -1,3 +1,243 @@
 +// SPDX-License-Identifier: (MIT OR Apache-2.0) AND X11 AND LicenseRef-X11-SupportingDoc
 +
@@ -41733,8 +42067,8 @@ diff -uraN original-yaxi/src/display/mod.rs ./yaxi/src/display/mod.rs
      }
  }
 diff -uraN original-yaxi/src/display/parse.rs ./yaxi/src/display/parse.rs
---- original-yaxi/src/display/parse.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/display/parse.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/display/parse.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/display/parse.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -111,6 +111,34 @@
      }
  
@@ -41838,8 +42172,8 @@ diff -uraN original-yaxi/src/display/parse.rs ./yaxi/src/display/parse.rs
 +    }
  }
 diff -uraN original-yaxi/src/display/request.rs ./yaxi/src/display/request.rs
---- original-yaxi/src/display/request.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/display/request.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/display/request.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/display/request.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -199,6 +199,18 @@
  
  #[repr(packed, C)]
@@ -41904,8 +42238,8 @@ diff -uraN original-yaxi/src/display/request.rs ./yaxi/src/display/request.rs
  pub struct KillClient {
      pub opcode: u8,
 diff -uraN original-yaxi/src/display/xid.rs ./yaxi/src/display/xid.rs
---- original-yaxi/src/display/xid.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/display/xid.rs	2026-12-01 06:38:19.694231593 +0000
+--- original-yaxi/src/display/xid.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/display/xid.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -14,37 +14,72 @@
      base: u32,
      mask: u32,
@@ -41988,8 +42322,8 @@ diff -uraN original-yaxi/src/display/xid.rs ./yaxi/src/display/xid.rs
      lock!(XID)?.next()
  }
 diff -uraN original-yaxi/src/keyboard/mod.rs ./yaxi/src/keyboard/mod.rs
---- original-yaxi/src/keyboard/mod.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/keyboard/mod.rs	2026-12-01 06:38:19.698231662 +0000
+--- original-yaxi/src/keyboard/mod.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/keyboard/mod.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -42,6 +42,10 @@
          Keysym { value }
      }
@@ -42002,8 +42336,8 @@ diff -uraN original-yaxi/src/keyboard/mod.rs ./yaxi/src/keyboard/mod.rs
      pub fn character(&self) -> Result<char, Error> {
          match ((self.value & 0xff00) >> 8) as u8 {
 diff -uraN original-yaxi/src/proto/mod.rs ./yaxi/src/proto/mod.rs
---- original-yaxi/src/proto/mod.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/proto/mod.rs	2026-12-01 06:38:19.698231662 +0000
+--- original-yaxi/src/proto/mod.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/proto/mod.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -29,6 +29,8 @@
      pub const ENTER_NOTIFY: u8 = 7;
      pub const FOCUS_IN: u8 = 9;
@@ -42037,8 +42371,8 @@ diff -uraN original-yaxi/src/proto/mod.rs ./yaxi/src/proto/mod.rs
              Event::DestroyNotify { .. } => Response::DESTROY_NOTIFY,
              Event::UnmapNotify { .. } => Response::UNMAP_NOTIFY,
 diff -uraN original-yaxi/src/window/mod.rs ./yaxi/src/window/mod.rs
---- original-yaxi/src/window/mod.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/src/window/mod.rs	2026-12-01 06:38:19.698231662 +0000
+--- original-yaxi/src/window/mod.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/src/window/mod.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -221,6 +221,13 @@
      Append = 2,
  }
@@ -42153,8 +42487,8 @@ diff -uraN original-yaxi/src/window/mod.rs ./yaxi/src/window/mod.rs
      /// delete a property from a window
      pub fn delete_property(&self, property: Atom) -> Result<(), Error> {
 diff -uraN original-yaxi/tests/test_clipboard.rs ./yaxi/tests/test_clipboard.rs
---- original-yaxi/tests/test_clipboard.rs	2026-12-01 06:38:19.694231593 +0000
-+++ ./yaxi/tests/test_clipboard.rs	2026-12-01 06:38:19.698231662 +0000
+--- original-yaxi/tests/test_clipboard.rs	2026-12-02 01:11:02.106718928 +0000
++++ ./yaxi/tests/test_clipboard.rs	2026-12-02 01:11:02.106718928 +0000
 @@ -9,47 +9,69 @@
      use serial_test::serial;
      use yaxi::clipboard::*;
@@ -42373,8 +42707,8 @@ diff -uraN original-yaxi/tests/test_clipboard.rs ./yaxi/tests/test_clipboard.rs
      }
  
 diff -uraN original-zbus_xml/Cargo.toml ./zbus_xml/Cargo.toml
---- original-zbus_xml/Cargo.toml	2026-12-01 06:38:35.374499922 +0000
-+++ ./zbus_xml/Cargo.toml	2026-12-01 06:38:35.374499922 +0000
+--- original-zbus_xml/Cargo.toml	2026-12-02 01:11:19.234808771 +0000
++++ ./zbus_xml/Cargo.toml	2026-12-02 01:11:19.234808771 +0000
 @@ -13,7 +13,7 @@
  edition = "2024"
  rust-version = "1.87"
