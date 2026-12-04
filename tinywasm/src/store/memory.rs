@@ -175,7 +175,7 @@ macro_rules! impl_mem_traits {
             impl MemStorable<$size> for $type {
                 #[inline(always)]
                 fn to_mem_bytes(self) -> [u8; $size] {
-                    self.to_ne_bytes()
+                    self.to_le_bytes()
                 }
             }
         )*
