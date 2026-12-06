@@ -14,6 +14,7 @@ packages=(
   "freebsd-sysroot"
   "libc"
   "matchbox_socket"
+  "regress"
   "RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5"
   "seabios"
   "smithay-clipboard"
