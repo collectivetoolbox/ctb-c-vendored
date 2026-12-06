@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 packages=(
+  "boa_engine"
+  "boa_runtime"
   "capacity_builder"
   "ctrlc"
   "datasketches"
