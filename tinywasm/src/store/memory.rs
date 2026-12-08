@@ -142,8 +142,30 @@ impl MemoryInstance {
             return None;
         }
 
-        // Zero initialize the new pages
-        self.data.reserve_exact(new_size);
+        // Zero initialize the new pages without 2x over-allocation or aborting on OOM.
+        if new_size > self.data.capacity() {
+            const LINEAR_STEP_BYTES: usize = 16 * 1024 * 1024;
+            let desired_cap = if new_size <= LINEAR_STEP_BYTES {
+                new_size.checked_next_power_of_two().unwrap_or(LINEAR_STEP_BYTES)
+            } else {
+                let rem = new_size % LINEAR_STEP_BYTES;
+                if rem == 0 {
+                    new_size
+                } else {
+                    new_size.saturating_add(LINEAR_STEP_BYTES - rem)
+                }
+            };
+            let max_cap = self.max_pages().saturating_mul(PAGE_SIZE);
+            let target_cap = desired_cap.min(max_cap).max(new_size);
+            let cur_len = self.data.len();
+            let target_add = target_cap.saturating_sub(cur_len);
+            let min_add = new_size.saturating_sub(cur_len);
+            if self.data.try_reserve_exact(target_add).is_err()
+                && self.data.try_reserve_exact(min_add).is_err()
+            {
+                return None;
+            }
+        }
         self.data.resize_with(new_size, Default::default);
         self.page_count = new_pages as usize;
         Some(current_pages as i32)
