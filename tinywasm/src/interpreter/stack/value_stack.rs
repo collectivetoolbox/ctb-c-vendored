@@ -100,14 +100,21 @@ impl ValueStack {
         results
     }
 
+    #[inline(always)]
     pub(crate) fn truncate_keep(&mut self, to: StackLocation, keep: StackHeight) {
         #[inline(always)]
         fn truncate_keep<T: Copy + Default>(data: &mut Vec<T>, n: u32, end_keep: u32) {
             let len = data.len() as u32;
-            if len <= n.saturating_add(end_keep) {
-                return; // No need to truncate if the current size is already less than or equal to total_to_keep
+            let target = n.saturating_add(end_keep);
+            if len <= target {
+                return;
             }
-            data.drain((n as usize)..(len - end_keep) as usize);
+            if end_keep == 0 {
+                data.truncate(n as usize);
+                return;
+            }
+            data.copy_within(((len - end_keep) as usize).., n as usize);
+            data.truncate(target as usize);
         }
 
         truncate_keep(&mut self.stack_32, to.s32, u32::from(keep.s32));

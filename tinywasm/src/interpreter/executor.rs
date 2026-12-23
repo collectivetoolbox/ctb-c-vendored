@@ -515,7 +515,12 @@ impl<'store, 'stack> Executor<'store, 'stack> {
     }
     #[inline]
     fn exec_return(&mut self) -> ControlFlow<Option<Error>> {
-        let results_keep: StackHeight = self.cf.results().into();
+        let results = self.cf.results();
+        let results_keep: StackHeight = if results.is_empty() {
+            StackHeight::default()
+        } else {
+            results.into()
+        };
         self.stack.values.truncate_keep(self.cf.stack_ptr(), results_keep);
         self.stack.locals.truncate(self.cf.locals_base());
         let old = self.cf.block_ptr();

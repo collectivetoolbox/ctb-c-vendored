@@ -66,8 +66,11 @@ pub(crate) struct LocalsStack {
 #[inline(always)]
 fn push_bucket<T: Copy + Default>(locals: &mut Vec<T>, stack: &mut Vec<T>, pc: u16, lc: u32) -> u32 {
     let base = locals.len();
-    let pc = pc as usize;
     let lc = lc as usize;
+    if lc == 0 {
+        return base as u32;
+    }
+    let pc = pc as usize;
     if pc > 0 {
         let split = stack.len() - pc;
         locals.extend_from_slice(&stack[split..]);
@@ -83,8 +86,11 @@ fn push_bucket<T: Copy + Default>(locals: &mut Vec<T>, stack: &mut Vec<T>, pc: u
 fn replace_bucket<T: Copy + Default>(locals: &mut Vec<T>, base: u32, stack: &mut Vec<T>, pc: u16, lc: u32) {
     let base = base as usize;
     locals.truncate(base);
-    let pc = pc as usize;
     let lc = lc as usize;
+    if lc == 0 {
+        return;
+    }
+    let pc = pc as usize;
     if pc > 0 {
         let split = stack.len() - pc;
         locals.extend_from_slice(&stack[split..]);
