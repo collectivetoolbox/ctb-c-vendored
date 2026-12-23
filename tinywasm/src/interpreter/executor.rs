@@ -320,24 +320,35 @@ impl<'store, 'stack> Executor<'store, 'stack> {
 
     // Tail-call (`TAIL = true`) frame unwinding backported from upstream `tinywasm` 0.11.0
     // (`src/interpreter/executor/mod.rs`, MIT OR Apache-2.0).
+    #[inline]
     fn exec_call<const TAIL: bool>(
         &mut self,
         wasm_func: Rc<WasmFunction>,
         owner: ModuleInstanceAddr,
     ) -> ControlFlow<Option<Error>> {
         if TAIL {
-            self.stack.values.truncate_keep(self.cf.stack_ptr(), wasm_func.params.into());
-            let locals = self.stack.values.pop_locals(wasm_func.params, wasm_func.locals);
+            let locals_base = self.cf.locals_base();
             let block_ptr = self.cf.block_ptr();
             let stack_ptr = self.cf.stack_ptr();
+            self.stack.values.truncate_keep(stack_ptr, wasm_func.params.into());
+            self.stack.locals.replace_from_values(
+                locals_base,
+                &mut self.stack.values,
+                wasm_func.params,
+                wasm_func.locals,
+            );
             self.stack.blocks.truncate(block_ptr);
-            self.cf = CallFrame::new_raw(wasm_func, owner, locals, block_ptr, stack_ptr);
+            self.cf = CallFrame::new_raw(wasm_func, owner, locals_base, block_ptr, stack_ptr);
         } else {
-            let locals = self.stack.values.pop_locals(wasm_func.params, wasm_func.locals);
+            let locals_base = self.stack.locals.push_from_values(
+                &mut self.stack.values,
+                wasm_func.params,
+                wasm_func.locals,
+            );
             let new_call_frame = CallFrame::new_raw(
                 wasm_func,
                 owner,
-                locals,
+                locals_base,
                 self.stack.blocks.len() as u32,
                 self.stack.values.height(),
             );
@@ -502,9 +513,11 @@ impl<'store, 'stack> Executor<'store, 'stack> {
         self.cf.incr_instr_ptr();
         ControlFlow::Continue(())
     }
+    #[inline]
     fn exec_return(&mut self) -> ControlFlow<Option<Error>> {
         let results_keep: StackHeight = self.cf.results().into();
         self.stack.values.truncate_keep(self.cf.stack_ptr(), results_keep);
+        self.stack.locals.truncate(self.cf.locals_base());
         let old = self.cf.block_ptr();
         self.stack.blocks.truncate(old);
         match self.stack.call_stack.pop() {
@@ -519,17 +532,20 @@ impl<'store, 'stack> Executor<'store, 'stack> {
         let block = self.stack.blocks.pop();
         self.stack.values.truncate_keep(block.stack_ptr, block.results);
     }
+    #[inline(always)]
     fn exec_local_get<T: InternalValue>(&mut self, local_index: u16) {
-        let v = self.cf.locals.get::<T>(local_index);
+        let v = self.stack.locals.get::<T>(self.cf.locals_base(), local_index);
         self.stack.values.push(v);
     }
+    #[inline(always)]
     fn exec_local_set<T: InternalValue>(&mut self, local_index: u16) {
         let v = self.stack.values.pop::<T>();
-        self.cf.locals.set(local_index, v);
+        self.stack.locals.set(self.cf.locals_base(), local_index, v);
     }
+    #[inline(always)]
     fn exec_local_tee<T: InternalValue>(&mut self, local_index: u16) {
         let v = self.stack.values.peek::<T>();
-        self.cf.locals.set(local_index, v);
+        self.stack.locals.set(self.cf.locals_base(), local_index, v);
     }
 
     fn exec_global_get(&mut self, global_index: u32) {
@@ -775,8 +791,10 @@ impl<'store, 'stack> Executor<'store, 'stack> {
         table.fill(self.module.func_addrs(), i as usize, n as usize, val.into())
     }
 
+    #[inline(always)]
     fn exec_local_copy<T: InternalValue>(&mut self, from: u16, to: u16) {
-        let v = self.cf.locals.get::<T>(from);
-        self.cf.locals.set(to, v);
+        let base = self.cf.locals_base();
+        let v = self.stack.locals.get::<T>(base, from);
+        self.stack.locals.set(base, to, v);
     }
 }

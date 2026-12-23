@@ -1,9 +1,8 @@
 use alloc::vec::Vec;
-use tinywasm_types::{ValType, ValueCounts, ValueCountsSmall, WasmValue};
+use tinywasm_types::{ValType, WasmValue};
 
 use crate::{interpreter::*, Result};
 
-use super::Locals;
 pub(crate) const STACK_32_SIZE: usize = 1024 * 32;
 pub(crate) const STACK_64_SIZE: usize = 1024 * 16;
 pub(crate) const STACK_128_SIZE: usize = 1024 * 8;
@@ -99,40 +98,6 @@ impl ValueStack {
         let mut results = val_types.iter().rev().map(|val_type| self.pop_wasmvalue(*val_type)).collect::<Vec<_>>();
         results.reverse();
         results
-    }
-
-    #[inline]
-    pub(crate) fn pop_locals(&mut self, pc: ValueCountsSmall, lc: ValueCounts) -> Locals {
-        Locals {
-            locals_32: {
-                let mut locals_32 = { alloc::vec![Value32::default(); lc.c32 as usize].into_boxed_slice() };
-                locals_32[0..pc.c32 as usize]
-                    .copy_from_slice(&self.stack_32[(self.stack_32.len() - pc.c32 as usize)..]);
-                self.stack_32.truncate(self.stack_32.len() - pc.c32 as usize);
-                locals_32
-            },
-            locals_64: {
-                let mut locals_64 = { alloc::vec![Value64::default(); lc.c64 as usize].into_boxed_slice() };
-                locals_64[0..pc.c64 as usize]
-                    .copy_from_slice(&self.stack_64[(self.stack_64.len() - pc.c64 as usize)..]);
-                self.stack_64.truncate(self.stack_64.len() - pc.c64 as usize);
-                locals_64
-            },
-            locals_128: {
-                let mut locals_128 = { alloc::vec![Value128::default(); lc.c128 as usize].into_boxed_slice() };
-                locals_128[0..pc.c128 as usize]
-                    .copy_from_slice(&self.stack_128[(self.stack_128.len() - pc.c128 as usize)..]);
-                self.stack_128.truncate(self.stack_128.len() - pc.c128 as usize);
-                locals_128
-            },
-            locals_ref: {
-                let mut locals_ref = { alloc::vec![ValueRef::default(); lc.cref as usize].into_boxed_slice() };
-                locals_ref[0..pc.cref as usize]
-                    .copy_from_slice(&self.stack_ref[(self.stack_ref.len() - pc.cref as usize)..]);
-                self.stack_ref.truncate(self.stack_ref.len() - pc.cref as usize);
-                locals_ref
-            },
-        }
     }
 
     pub(crate) fn truncate_keep(&mut self, to: StackLocation, keep: StackHeight) {

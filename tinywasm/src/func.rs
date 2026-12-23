@@ -1,4 +1,4 @@
-use crate::interpreter::stack::{CallFrame, Stack};
+use crate::interpreter::stack::{CallFrame, LocalsStack, Stack};
 use crate::interpreter::StackLocation;
 use crate::{log, unlikely, Function};
 use crate::{Error, FuncContext, Result, Store};
@@ -60,11 +60,19 @@ impl FuncHandle {
         };
 
         // 6. Let f be the dummy frame
-        let call_frame = CallFrame::new(wasm_func.clone(), func_inst.owner, params, 0, StackLocation::default());
+        let mut locals = LocalsStack::new();
+        let locals_base = locals.push_params(params, wasm_func.locals);
+        let call_frame = CallFrame::new_raw(
+            wasm_func.clone(),
+            func_inst.owner,
+            locals_base,
+            0,
+            StackLocation::default(),
+        );
 
         // 7. Push the frame f to the call stack
-        // & 8. Push the values to the stack (Not needed since the call frame owns the values)
-        let mut stack = Stack::new(call_frame);
+        // & 8. Push the values to the stack (Not needed since the locals stack owns the values)
+        let mut stack = Stack::new(call_frame, locals);
 
         // 9. Invoke the function instance
         let runtime = store.runtime();

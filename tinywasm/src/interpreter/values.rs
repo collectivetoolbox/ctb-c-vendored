@@ -1,7 +1,7 @@
 use crate::Result;
 use tinywasm_types::{LocalAddr, ValType, ValueCountsSmall, WasmValue};
 
-use super::stack::{Locals, ValueStack};
+use super::stack::{LocalsStack, ValueStack};
 
 pub(crate) type Value32 = u32;
 pub(crate) type Value64 = u64;
@@ -165,12 +165,12 @@ pub(crate) trait InternalValue: sealed::Sealed + Into<TinyWasmValue> {
     fn stack_peek(stack: &ValueStack) -> Self
     where
         Self: Sized;
-    fn local_get(locals: &Locals, index: LocalAddr) -> Self;
-    fn local_set(locals: &mut Locals, index: LocalAddr, value: Self);
+    fn local_get(locals: &LocalsStack, base: StackLocation, index: LocalAddr) -> Self;
+    fn local_set(locals: &mut LocalsStack, base: StackLocation, index: LocalAddr, value: Self);
 }
 
 macro_rules! impl_internalvalue {
-    ($( $variant:ident, $stack:ident, $locals:ident, $internal:ty, $outer:ty, $to_internal:expr, $to_outer:expr )*) => {
+    ($( $variant:ident, $stack:ident, $locals:ident, $base_field:ident, $internal:ty, $outer:ty, $to_internal:expr, $to_outer:expr )*) => {
         $(
             impl sealed::Sealed for $outer {}
 
@@ -218,12 +218,12 @@ macro_rules! impl_internalvalue {
                 }
 
                 #[inline(always)]
-                fn local_get(locals: &Locals, index: LocalAddr) -> Self {
-                    $to_outer(locals.$locals[index as usize])
+                fn local_get(locals: &LocalsStack, base: StackLocation, index: LocalAddr) -> Self {
+                    $to_outer(locals.$locals[base.$base_field as usize + index as usize])
                 }
                 #[inline(always)]
-                fn local_set(locals: &mut Locals, index: LocalAddr, value: Self) {
-                    locals.$locals[index as usize] = $to_internal(value);
+                fn local_set(locals: &mut LocalsStack, base: StackLocation, index: LocalAddr, value: Self) {
+                    locals.$locals[base.$base_field as usize + index as usize] = $to_internal(value);
                 }
             }
         )*
@@ -231,12 +231,12 @@ macro_rules! impl_internalvalue {
 }
 
 impl_internalvalue! {
-    Value32, stack_32, locals_32, u32, u32, |v| v, |v| v
-    Value64, stack_64, locals_64, u64, u64, |v| v, |v| v
-    Value32, stack_32, locals_32, u32, i32, |v| v as u32, |v: u32| v as i32
-    Value64, stack_64, locals_64, u64, i64, |v| v as u64, |v| v as i64
-    Value32, stack_32, locals_32, u32, f32, f32::to_bits, f32::from_bits
-    Value64, stack_64, locals_64, u64, f64, f64::to_bits, f64::from_bits
-    Value128, stack_128, locals_128, Value128, Value128, |v| v, |v| v
-    ValueRef, stack_ref, locals_ref, ValueRef, ValueRef, |v| v, |v| v
+    Value32, stack_32, locals_32, s32, u32, u32, |v| v, |v| v
+    Value64, stack_64, locals_64, s64, u64, u64, |v| v, |v| v
+    Value32, stack_32, locals_32, s32, u32, i32, |v| v as u32, |v: u32| v as i32
+    Value64, stack_64, locals_64, s64, u64, i64, |v| v as u64, |v| v as i64
+    Value32, stack_32, locals_32, s32, u32, f32, f32::to_bits, f32::from_bits
+    Value64, stack_64, locals_64, s64, u64, f64, f64::to_bits, f64::from_bits
+    Value128, stack_128, locals_128, s128, Value128, Value128, |v| v, |v| v
+    ValueRef, stack_ref, locals_ref, sref, ValueRef, ValueRef, |v| v, |v| v
 }
