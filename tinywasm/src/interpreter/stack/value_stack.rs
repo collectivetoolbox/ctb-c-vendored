@@ -91,7 +91,9 @@ impl ValueStack {
     }
 
     pub(crate) fn pop_params(&mut self, val_types: &[ValType]) -> Vec<WasmValue> {
-        val_types.iter().map(|val_type| self.pop_wasmvalue(*val_type)).collect::<Vec<_>>()
+        let mut params = val_types.iter().rev().map(|val_type| self.pop_wasmvalue(*val_type)).collect::<Vec<_>>();
+        params.reverse();
+        params
     }
 
     pub(crate) fn pop_results(&mut self, val_types: &[ValType]) -> Vec<WasmValue> {
